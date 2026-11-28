@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Boxes, CalendarClock, LayoutGrid, Phone, PlugZap } from "lucide-react";
 import { OrgIntegrations } from "@/components/settings/org-integrations";
 import { OrgMcp } from "@/components/settings/org-mcp";
+import { OrgPartnerStatus } from "@/components/settings/org-partner-status";
 import { OrgTalkoPartners } from "@/components/settings/org-talko-partners";
 import { IntegrationsHubStats } from "@/components/integrations/hub-stats";
 import { PageHeader } from "@/components/common/page-header";
@@ -113,6 +114,7 @@ function IntegrationsContent() {
         <div className="space-y-6 min-w-0">
           <OrgIntegrations showStats={false} initialAddingKind={allConnect} />
           <OrgMcp showStats={false} />
+          <OrgPartnerStatus />
           <OrgTalkoPartners />
         </div>
       )}
@@ -124,6 +126,7 @@ function IntegrationsContent() {
             showStats={false}
             initialAddingKind={telephonyConnect}
           />
+          <OrgPartnerStatus />
           <OrgTalkoPartners />
         </div>
       )}

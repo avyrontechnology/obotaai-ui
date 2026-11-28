@@ -190,6 +190,30 @@ export const talkoPartnerViewSchema = z.object({
 
 export const talkoPartnerListSchema = z.object({ partners: z.array(talkoPartnerViewSchema) });
 
+/** Live console-core data for the caller's own partner (GET /auth/partner-status). */
+export const partnerDetailsSchema = z.object({
+  partner_id: z.string(),
+  name: z.string(),
+  is_active: z.boolean(),
+  partner_status: z.string(),
+  active_license: z.number(),
+});
+
+export const partnerMetaSchema = z.object({
+  is_talko_enabled: z.boolean(),
+  is_obotaai_enabled: z.boolean(),
+  type_of_business: z.string(),
+  subscription_mode: z.string(),
+});
+
+export const partnerStatusSchema = z.object({
+  partner_id: z.string().nullable(),
+  details: partnerDetailsSchema.nullable(),
+  meta: partnerMetaSchema.nullable(),
+});
+
+export type PartnerStatus = z.infer<typeof partnerStatusSchema>;
+
 export const talkoPartnerPreviewSchema = z.object({
   partner_id: z.string().nullable(),
   dids: z.array(z.string()).default([]),
