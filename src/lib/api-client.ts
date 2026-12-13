@@ -1,5 +1,6 @@
 import { env } from "./env";
 import { isPublicAuthPath, markSignedOut } from "./auth-routes";
+import { getAccessToken } from "./auth-token";
 
 export const API_BASE_URL = env.NEXT_PUBLIC_API_BASE_URL;
 export const WS_BASE_URL = env.NEXT_PUBLIC_WS_BASE_URL;
@@ -232,8 +233,15 @@ export async function apiClient<T>(
 ): Promise<T> {
   const url = `${API_BASE_URL}${endpoint}`;
 
+  const accessToken = getAccessToken();
   const headers = {
     "Content-Type": "application/json",
+    // Console-core migration Phase 7: sent alongside the cookie below,
+    // unconditionally — ConsolePrincipalResolver reads only this header
+    // once CONSOLE_AUTH_ENABLED is on backend-side, while TenantMiddleware
+    // (today's default) still reads the cookie. Sending both works either
+    // way, with no frontend/backend deploy-ordering requirement.
+    ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
     ...options.headers,
   };
 

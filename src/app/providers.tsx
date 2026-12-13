@@ -3,11 +3,15 @@
 import { Toaster } from "sonner";
 import { QueryProvider } from "@/providers/query-provider";
 import { ThemeProvider } from "next-themes";
+import { SessionBootstrap } from "@/components/auth/session-bootstrap";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-      <QueryProvider>{children}</QueryProvider>
+      <QueryProvider>
+        <SessionBootstrap />
+        {children}
+      </QueryProvider>
       <Toaster
         position="bottom-right"
         offset="24px"

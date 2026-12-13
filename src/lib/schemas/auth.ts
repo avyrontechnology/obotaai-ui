@@ -25,6 +25,16 @@ export const authMeSchema = z.object({
 });
 export type AuthMe = z.infer<typeof authMeSchema>;
 
+// Console-core migration Phase 7: signup/login/accept/refresh all answer this
+// shape (backend `LoginResponse`) — `authMeSchema`'s fields plus the JWT pair
+// metadata the frontend now needs to start sending as a Bearer header.
+export const loginResultSchema = authMeSchema.extend({
+  access_token: z.string(),
+  token_type: z.string(),
+  expires_in: z.number(),
+});
+export type LoginResult = z.infer<typeof loginResultSchema>;
+
 export const loginSchema = z.object({
   email: z.string().email("Enter a valid email"),
   password: z.string().min(1, "Password is required"),

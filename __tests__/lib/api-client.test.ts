@@ -7,6 +7,7 @@ import {
   buildTalkSocketUrl,
   wsCloseReason,
 } from "@/lib/api-client";
+import { getAccessToken, setAccessToken } from "@/lib/auth-token";
 
 function mockFetch(status: number, body: unknown, statusText = "Error") {
   global.fetch = jest.fn().mockResolvedValue({
@@ -205,6 +206,36 @@ describe("buildTalkSocketUrl", () => {
     expect(url.searchParams.get("token")).toBeNull();
     expect(url.searchParams.get("leg")).toBe("browser");
     expect(url.pathname).toBe("/api/v1/chat/v1/agent-1");
+  });
+});
+
+describe("apiClient Authorization header (console-core migration Phase 7)", () => {
+  afterEach(() => {
+    setAccessToken(null);
+  });
+
+  it("sends no Authorization header when no access token is held", async () => {
+    mockFetch(200, { ok: true });
+    await apiClient("/x");
+    const [, options] = (global.fetch as jest.Mock).mock.calls[0] as [string, RequestInit];
+    expect((options.headers as Record<string, string>).Authorization).toBeUndefined();
+  });
+
+  it("sends the held access token as a Bearer header, alongside the cookie", async () => {
+    mockFetch(200, { ok: true });
+    setAccessToken("fake-jwt");
+    await apiClient("/x");
+    const [, options] = (global.fetch as jest.Mock).mock.calls[0] as [string, RequestInit];
+    expect((options.headers as Record<string, string>).Authorization).toBe("Bearer fake-jwt");
+    expect(options.credentials).toBe("include");
+  });
+
+  it("getAccessToken reflects the last setAccessToken call", () => {
+    expect(getAccessToken()).toBeNull();
+    setAccessToken("tok");
+    expect(getAccessToken()).toBe("tok");
+    setAccessToken(null);
+    expect(getAccessToken()).toBeNull();
   });
 });
 

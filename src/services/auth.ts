@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
+import { setAccessToken } from "@/lib/auth-token";
 import {
   authEventListSchema,
   authMeSchema,
   inviteListSchema,
+  loginResultSchema,
   userListSchema,
   userSchema,
   wsTicketSchema,
@@ -12,9 +14,33 @@ import {
   type ChangePasswordInput,
   type InviteInput,
   type LoginInput,
+  type LoginResult,
   type Role,
   type SignupInput,
 } from "@/lib/schemas/auth";
+
+/** Shared by every mutation that mints a fresh token pair: stash the access
+ *  token in memory (Phase 7) and hand back the `{user, scopes}` shape the
+ *  session cache and callers already expect. */
+function captureLoginResult(raw: unknown): AuthMe {
+  const result: LoginResult = loginResultSchema.parse(raw);
+  setAccessToken(result.access_token);
+  const { user, scopes } = result;
+  return { user, scopes };
+}
+
+/** Silent session bootstrap (Phase 7): re-mints an access token from the
+ *  still-standing httponly refresh cookie on page load, so a reload doesn't
+ *  lose the in-memory token. A 401 here just means "not logged in" — never
+ *  redirect or throw for it, unlike `apiClient`'s normal 401 handling. */
+export async function bootstrapSession(): Promise<AuthMe | null> {
+  try {
+    const raw = await apiClient<unknown>("/auth/refresh", { method: "POST" });
+    return captureLoginResult(raw);
+  } catch {
+    return null;
+  }
+}
 
 export const authKeys = {
   session: ["auth", "session"] as const,
@@ -43,7 +69,7 @@ export function useLogin() {
         method: "POST",
         body: JSON.stringify(input),
       });
-      return authMeSchema.parse(raw) as AuthMe;
+      return captureLoginResult(raw);
     },
     onSuccess: (me) => {
       queryClient.setQueryData(authKeys.session, me);
@@ -63,11 +89,13 @@ export function useSignup() {
         method: "POST",
         body: JSON.stringify(payload),
       });
-      return userSchema.parse(raw);
+      // The backend answers the same {user, scopes, access_token, ...} shape
+      // as login/accept, not a flat user — this used to parse against
+      // userSchema directly, which would reject every real signup response.
+      return captureLoginResult(raw);
     },
-    onSuccess: () => {
-      // Session cookie is set server-side; refetch rather than fabricate.
-      queryClient.invalidateQueries({ queryKey: authKeys.session });
+    onSuccess: (me) => {
+      queryClient.setQueryData(authKeys.session, me);
       queryClient.invalidateQueries();
     },
   });
@@ -80,6 +108,7 @@ export function useLogout() {
       await apiClient<unknown>("/auth/logout", { method: "POST" });
     },
     onSuccess: () => {
+      setAccessToken(null);
       queryClient.setQueryData(authKeys.session, null);
       queryClient.clear();
       window.location.replace("/login");
@@ -134,7 +163,7 @@ export function useAcceptInvite() {
         method: "POST",
         body: JSON.stringify({ token, name, password }),
       });
-      return authMeSchema.parse(raw) as AuthMe;
+      return captureLoginResult(raw);
     },
     onSuccess: (me) => {
       queryClient.setQueryData(authKeys.session, me);

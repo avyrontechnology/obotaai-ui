@@ -20,23 +20,31 @@ describe("useSignup", () => {
   });
 
   it("strips confirm and posts the signup payload", async () => {
+    // Real backend shape (`LoginResponse`): the user is nested, alongside the
+    // JWT pair metadata Phase 7 now captures as the in-memory access token.
     fetchMock.mockResolvedValue({
       ok: true,
       json: async () => ({
-        user_id: "usr_1",
-        email: "owner@company.com",
-        name: null,
-        role: "owner",
-        org_id: "default",
-        disabled: false,
-        created_at: new Date().toISOString(),
-        last_login_at: null,
+        user: {
+          user_id: "usr_1",
+          email: "owner@company.com",
+          name: null,
+          role: "owner",
+          org_id: "default",
+          disabled: false,
+          created_at: new Date().toISOString(),
+          last_login_at: null,
+        },
+        scopes: ["calls:write"],
+        access_token: "fake-jwt",
+        token_type: "bearer",
+        expires_in: 900,
       }),
     });
     const { result } = renderHook(() => useSignup(), { wrapper });
-    let user: unknown;
+    let me: unknown;
     await act(async () => {
-      user = await result.current.mutateAsync({
+      me = await result.current.mutateAsync({
         email: "owner@company.com",
         password: "s3cure-pass",
         confirm: "s3cure-pass",
@@ -45,6 +53,6 @@ describe("useSignup", () => {
     const [, options] = fetchMock.mock.calls[0] as [string, RequestInit];
     const sent = JSON.parse(options.body as string) as Record<string, unknown>;
     expect(sent).toEqual({ email: "owner@company.com", password: "s3cure-pass" });
-    expect(user).toMatchObject({ user_id: "usr_1", role: "owner" });
+    expect(me).toMatchObject({ user: { user_id: "usr_1", role: "owner" }, scopes: ["calls:write"] });
   });
 });
