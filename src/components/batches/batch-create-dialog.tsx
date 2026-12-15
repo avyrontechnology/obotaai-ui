@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { AlertCircle, FileUp, Loader2, Upload, X } from "lucide-react";
+import { AlertCircle, FileUp, Loader2, Upload, Users, X } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { parseCsv, type ParsedCsv } from "@/lib/csv";
 import { Modal } from "@/components/common/modal";
@@ -9,17 +10,23 @@ import { Toggle } from "@/components/common/toggle";
 import { fieldStyles } from "@/lib/field-styles";
 import { useAgents } from "@/services/api";
 import { useCreateBatch } from "@/services/platform/batches";
+import { useLeadLists } from "@/services/platform/lead-lists";
 import { useTalkoPartners } from "@/services/platform/talko-partners";
 import { minRoleFor, useCan } from "@/lib/rbac";
 import { cn } from "@/lib/utils";
 
 const MAX_ENTRIES = 500;
 
+type RecipientsMode = "csv" | "lead-lists";
+
 interface BatchCreateDialogProps {
   open: boolean;
   onClose: () => void;
   /** Deep-linked agent (from ?agent=). Manual selection overrides it. */
   initialAgentId?: string;
+  /** Deep-linked lead list(s) (from ?lead_list_id=) — opens straight into
+   *  the "existing lead lists" mode with these pre-checked. */
+  initialLeadListIds?: string[];
 }
 
 function guessPhoneColumn(headers: string[]): string {
@@ -27,12 +34,25 @@ function guessPhoneColumn(headers: string[]): string {
   return match ?? headers[0] ?? "";
 }
 
-export function BatchCreateDialog({ open, onClose, initialAgentId = "" }: BatchCreateDialogProps) {
+export function BatchCreateDialog({
+  open,
+  onClose,
+  initialAgentId = "",
+  initialLeadListIds,
+}: BatchCreateDialogProps) {
   const router = useRouter();
   const { data: agents } = useAgents();
   const { data: partners } = useTalkoPartners();
+  const { data: leadLists } = useLeadLists();
   const createBatch = useCreateBatch();
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const [mode, setMode] = useState<RecipientsMode>(
+    initialLeadListIds && initialLeadListIds.length > 0 ? "lead-lists" : "csv"
+  );
+  const [selectedLeadListIds, setSelectedLeadListIds] = useState<string[]>(initialLeadListIds ?? []);
+  const toggleLeadList = (id: string) =>
+    setSelectedLeadListIds((prev) => (prev.includes(id) ? prev.filter((existing) => existing !== id) : [...prev, id]));
 
   const [name, setName] = useState("");
   const [agentOverride, setAgentOverride] = useState<string | null>(null);
@@ -79,6 +99,11 @@ export function BatchCreateDialog({ open, onClose, initialAgentId = "" }: BatchC
   const overLimit = preview.entries.length > MAX_ENTRIES;
   const canWrite = useCan("batches.write");
 
+  const selectedLeadListsEstimate = useMemo(
+    () => (leadLists ?? []).filter((list) => selectedLeadListIds.includes(list.list_id)).reduce((sum, list) => sum + list.lead_count, 0),
+    [leadLists, selectedLeadListIds]
+  );
+
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
     setParseError(null);
@@ -100,13 +125,10 @@ export function BatchCreateDialog({ open, onClose, initialAgentId = "" }: BatchC
     }
   };
 
-  const canSubmit =
-    canWrite &&
-    name.trim().length > 0 &&
-    effectiveAgentId &&
-    preview.entries.length > 0 &&
-    !overLimit &&
-    !createBatch.isPending;
+  const recipientsReady =
+    mode === "csv" ? preview.entries.length > 0 && !overLimit : selectedLeadListIds.length > 0;
+
+  const canSubmit = canWrite && name.trim().length > 0 && effectiveAgentId && recipientsReady && !createBatch.isPending;
 
   const handleSubmit = async () => {
     if (!canSubmit) return;
@@ -114,7 +136,8 @@ export function BatchCreateDialog({ open, onClose, initialAgentId = "" }: BatchC
       const batch = await createBatch.mutateAsync({
         agent_id: effectiveAgentId,
         name: name.trim(),
-        entries: preview.entries,
+        entries: mode === "csv" ? preview.entries : [],
+        lead_list_ids: mode === "lead-lists" ? selectedLeadListIds : undefined,
         schedule_at: scheduleAt ? new Date(scheduleAt).toISOString() : undefined,
         calling_hours: hoursEnabled ? { start: hoursStart, end: hoursEnd } : undefined,
         provider,
@@ -282,34 +305,88 @@ export function BatchCreateDialog({ open, onClose, initialAgentId = "" }: BatchC
 
                 <div>
                   <span className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
-                    Recipients CSV
+                    Recipients
                   </span>
-                  <button
-                    onClick={() => fileRef.current?.click()}
-                    className="mt-2 w-full flex items-center justify-center gap-2 min-h-24 px-4 py-3 rounded-2xl border border-dashed border-border bg-muted/40 hover:bg-muted/70 transition-colors text-sm text-muted-foreground text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember-400/50 motion-reduce:transition-none"
-                  >
-                    <FileUp className="w-5 h-5 shrink-0" />
-                    <span className="truncate" title={fileName || undefined}>{fileName || "Upload CSV — phone,name,…"}</span>
-                  </button>
-                  <input
-                    ref={fileRef}
-                    type="file"
-                    accept=".csv,text/csv"
-                    className="hidden"
-                    aria-label="Upload recipients CSV"
-                    onChange={(event) => {
-                      void handleFile(event.target.files?.[0]);
-                      event.target.value = "";
-                    }}
-                  />
-                  {parseError && (
-                    <p role="alert" className="mt-2 flex items-center gap-2 text-sm text-red-700 dark:text-red-400">
-                      <AlertCircle className="w-4 h-4 shrink-0" /> {parseError}
-                    </p>
-                  )}
+                  <div className="mt-2 flex items-center gap-2">
+                    {(["csv", "lead-lists"] as const).map((option) => (
+                      <button
+                        key={option}
+                        type="button"
+                        onClick={() => setMode(option)}
+                        aria-pressed={mode === option}
+                        className={cn(
+                          "px-4 h-9 rounded-full text-xs font-mono border transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember-400/50 motion-reduce:transition-none",
+                          mode === option
+                            ? "border-primary/40 bg-primary/10 text-foreground"
+                            : "border-border text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                        )}
+                      >
+                        {option === "csv" ? "Upload CSV" : "Existing lead lists"}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                {csv && (
+                {mode === "csv" ? (
+                  <div>
+                    <button
+                      onClick={() => fileRef.current?.click()}
+                      className="w-full flex items-center justify-center gap-2 min-h-24 px-4 py-3 rounded-2xl border border-dashed border-border bg-muted/40 hover:bg-muted/70 transition-colors text-sm text-muted-foreground text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember-400/50 motion-reduce:transition-none"
+                    >
+                      <FileUp className="w-5 h-5 shrink-0" />
+                      <span className="truncate" title={fileName || undefined}>{fileName || "Upload CSV — phone,name,…"}</span>
+                    </button>
+                    <input
+                      ref={fileRef}
+                      type="file"
+                      accept=".csv,text/csv"
+                      className="hidden"
+                      aria-label="Upload recipients CSV"
+                      onChange={(event) => {
+                        void handleFile(event.target.files?.[0]);
+                        event.target.value = "";
+                      }}
+                    />
+                    {parseError && (
+                      <p role="alert" className="mt-2 flex items-center gap-2 text-sm text-red-700 dark:text-red-400">
+                        <AlertCircle className="w-4 h-4 shrink-0" /> {parseError}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="rounded-2xl border border-border bg-muted/40 p-4">
+                    {(leadLists ?? []).length === 0 ? (
+                      <p className="text-sm text-muted-foreground">
+                        No lead lists yet. <Link href="/lead-lists" className="underline underline-offset-4">Upload one</Link> first.
+                      </p>
+                    ) : (
+                      <div className="space-y-2 max-h-48 overflow-y-auto custom-scrollbar">
+                        {(leadLists ?? []).map((list) => (
+                          <label key={list.list_id} className="flex items-center gap-3 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={selectedLeadListIds.includes(list.list_id)}
+                              onChange={() => toggleLeadList(list.list_id)}
+                              className="w-4 h-4 rounded border-border accent-primary"
+                            />
+                            <Users className="w-4 h-4 text-muted-foreground shrink-0" />
+                            <span className="flex-1 min-w-0 truncate text-sm">{list.name}</span>
+                            <span className="text-xs font-mono text-muted-foreground tabular-nums shrink-0">
+                              {list.lead_count.toLocaleString()}
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                    <p className="mt-3 text-xs text-muted-foreground">
+                      {selectedLeadListIds.length > 0
+                        ? `${selectedLeadListsEstimate.toLocaleString()} leads across ${selectedLeadListIds.length} list${selectedLeadListIds.length === 1 ? "" : "s"} (duplicates merged at creation)`
+                        : "Select at least one lead list."}
+                    </p>
+                  </div>
+                )}
+
+                {mode === "csv" && csv && (
                   <div className="space-y-4 rounded-2xl border border-border bg-muted/40 p-4">
                     <label className="flex flex-col gap-1.5">
                       <span className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
@@ -423,7 +500,9 @@ export function BatchCreateDialog({ open, onClose, initialAgentId = "" }: BatchC
                   ) : (
                     <Upload className="w-4 h-4" />
                   )}
-                  Create batch{preview.entries.length > 0 && ` · ${preview.entries.length} calls`}
+                  Create batch
+                  {mode === "csv" && preview.entries.length > 0 && ` · ${preview.entries.length} calls`}
+                  {mode === "lead-lists" && selectedLeadListIds.length > 0 && ` · ~${selectedLeadListsEstimate} calls`}
                 </button>
       </div>
     </Modal>

@@ -227,15 +227,29 @@ function isSuccessEnvelope(json: unknown): json is SuccessEnvelope {
   );
 }
 
-export async function apiClient<T>(
-  endpoint: string,
-  options: RequestInit = {}
-): Promise<T> {
+export interface PaginationMeta {
+  page: number;
+  page_size: number;
+  total: number;
+  pages: number;
+  has_next: boolean;
+}
+
+export interface PaginatedResult<T> {
+  items: T;
+  pagination: PaginationMeta;
+}
+
+async function rawRequest(endpoint: string, options: RequestInit): Promise<Response> {
   const url = `${API_BASE_URL}${endpoint}`;
 
   const accessToken = getAccessToken();
   const headers = {
-    "Content-Type": "application/json",
+    // FormData bodies (multipart uploads) must NOT carry an explicit
+    // Content-Type — fetch sets `multipart/form-data; boundary=...` itself,
+    // and a stale `application/json` here would make the backend reject the
+    // body outright.
+    ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
     // Console-core migration Phase 7: sent alongside the cookie below,
     // unconditionally — ConsolePrincipalResolver reads only this header
     // once CONSOLE_AUTH_ENABLED is on backend-side, while TenantMiddleware
@@ -252,6 +266,12 @@ export async function apiClient<T>(
     redirectToLoginOn401(response);
     await throwApiError(response);
   }
+
+  return response;
+}
+
+export async function apiClient<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  const response = await rawRequest(endpoint, options);
 
   if (response.status === 204) {
     return {} as T;
@@ -272,4 +292,21 @@ export async function apiClient<T>(
   }
 
   return json;
+}
+
+/** Like `apiClient`, but for a module's paginated list route: keeps
+ *  `meta.pagination` instead of dropping it, since `apiClient` only ever
+ *  returns `data`. Only the envelope shape (never the flat platform one) is
+ *  valid here — a module route always answers it for a paginated list. */
+export async function apiClientPaginated<T>(
+  endpoint: string,
+  options: RequestInit = {}
+): Promise<PaginatedResult<T>> {
+  const response = await rawRequest(endpoint, options);
+  const json = (await response.json()) as {
+    ok?: boolean;
+    data?: unknown;
+    meta?: { pagination?: PaginationMeta };
+  };
+  return { items: json.data as T, pagination: json.meta?.pagination as PaginationMeta };
 }

@@ -16,7 +16,7 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { useForm } from "react-hook-form";
+import { FormProvider, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ApiError } from "@/lib/api-client";
 import { minRoleFor, useCan } from "@/lib/rbac";
@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { notify } from "@/lib/notify";
 import { SearchInput } from "@/components/common/search-input";
 import { SectionHeader } from "@/components/common/section-header";
+import { CredentialPicker } from "@/components/settings/credential-picker";
 import { SettingsStatCard, SettingsStatsGrid } from "@/components/settings/settings-stats";
 import {
   createToolSchema,
@@ -39,6 +40,9 @@ import {
   useTools,
   useUpdateTenantTool,
 } from "@/services/platform/tools";
+
+/** Mirrors `voiceai/modules/tools/constants.py::AUTH_REF_PREFIX`. */
+const CRED_AUTH_REF_PREFIX = "cred:";
 
 const KIND_LABEL: Record<string, string> = {
   function: "Function",
@@ -120,14 +124,15 @@ function CreateToolSection() {
   const createTool = useCreateTenantTool();
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const form = useForm<CreateToolInput>({
+    resolver: zodResolver(createToolSchema),
+  });
   const {
     register,
     handleSubmit,
     reset,
     formState: { errors },
-  } = useForm<CreateToolInput>({
-    resolver: zodResolver(createToolSchema),
-  });
+  } = form;
 
   if (!canManage) return null;
 
@@ -163,6 +168,7 @@ function CreateToolSection() {
 
       <AnimatePresence>
         {showForm && (
+          <FormProvider {...form}>
           <motion.form
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -246,14 +252,9 @@ function CreateToolSection() {
                 )}
               </div>
               <div className="min-w-0">
-                <input
-                  {...register("auth_ref", { setValueAs: (value) => (value === "" ? undefined : value) })}
-                  placeholder="Credential reference (optional)"
-                  aria-label="Tool auth reference"
-                  className={cn(fieldStyles.fieldSm, "min-w-0 font-mono text-xs")}
-                />
-                {errors.auth_ref?.message && (
-                  <p className="text-xs text-destructive mt-1">{errors.auth_ref.message}</p>
+                <CredentialPicker name="credential_id" />
+                {errors.credential_id?.message && (
+                  <p className="text-xs text-destructive mt-1">{errors.credential_id.message}</p>
                 )}
               </div>
             </div>
@@ -294,6 +295,7 @@ function CreateToolSection() {
               </button>
             </div>
           </motion.form>
+          </FormProvider>
         )}
       </AnimatePresence>
     </section>
@@ -303,11 +305,14 @@ function CreateToolSection() {
 function EditToolForm({ tool, onSaved, onCancel }: { tool: AgentTool; onSaved: () => void; onCancel: () => void }) {
   const updateTool = useUpdateTenantTool();
   const [error, setError] = useState<string | null>(null);
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<UpdateToolInput>({
+  // A raw auth_ref already in `cred:<id>` form pre-selects that credential in
+  // the picker; any other raw ref (legacy manual string, or none) round-trips
+  // through the hidden `auth_ref` field below untouched unless a credential
+  // is (re)picked — matches the backend: credential_id wins when given.
+  const defaultCredentialId = tool.auth_ref?.startsWith(CRED_AUTH_REF_PREFIX)
+    ? tool.auth_ref.slice(CRED_AUTH_REF_PREFIX.length)
+    : undefined;
+  const form = useForm<UpdateToolInput>({
     resolver: zodResolver(updateToolSchema),
     defaultValues: {
       kind: tool.kind === "webhook" ? "webhook" : "function",
@@ -317,9 +322,15 @@ function EditToolForm({ tool, onSaved, onCancel }: { tool: AgentTool; onSaved: (
       method: tool.method,
       timeout_s: tool.timeout_s,
       auth_ref: tool.auth_ref ?? undefined,
+      credential_id: defaultCredentialId,
       deprecated: tool.deprecated,
     },
   });
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = form;
 
   const onSubmit = async (data: UpdateToolInput) => {
     setError(null);
@@ -333,6 +344,7 @@ function EditToolForm({ tool, onSaved, onCancel }: { tool: AgentTool; onSaved: (
   };
 
   return (
+    <FormProvider {...form}>
     <motion.form
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
@@ -415,14 +427,13 @@ function EditToolForm({ tool, onSaved, onCancel }: { tool: AgentTool; onSaved: (
           )}
         </div>
         <div className="min-w-0">
-          <input
-            {...register("auth_ref", { setValueAs: (value) => (value === "" ? undefined : value) })}
-            placeholder="Credential reference (optional)"
-            aria-label="Tool auth reference"
-            className={cn(fieldStyles.fieldSm, "min-w-0 font-mono text-xs")}
-          />
-          {errors.auth_ref?.message && (
-            <p className="text-xs text-destructive mt-1">{errors.auth_ref.message}</p>
+          {/* Hidden: preserves a legacy manual auth_ref on save when no
+              credential is picked (the backend keeps it unless credential_id
+              is given). The picker below is the one visible control. */}
+          <input type="hidden" {...register("auth_ref")} />
+          <CredentialPicker name="credential_id" emptyLabel="Keep current" />
+          {errors.credential_id?.message && (
+            <p className="text-xs text-destructive mt-1">{errors.credential_id.message}</p>
           )}
         </div>
       </div>
@@ -460,6 +471,7 @@ function EditToolForm({ tool, onSaved, onCancel }: { tool: AgentTool; onSaved: (
         </button>
       </div>
     </motion.form>
+    </FormProvider>
   );
 }
 

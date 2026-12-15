@@ -147,6 +147,7 @@ export const batchSchema = z.object({
   name: z.string(),
   status: batchStatusSchema,
   entries: z.array(batchEntrySchema),
+  lead_list_ids: z.array(z.string()).nullable().optional(),
   stats: batchStatsSchema,
   schedule_at: z.string().nullable(),
   calling_hours: z.object({ start: z.string(), end: z.string() }).nullable().optional(),
@@ -157,20 +158,54 @@ export const batchSchema = z.object({
 
 export const batchListSchema = z.object({ batches: z.array(batchSchema) });
 
-export const createBatchSchema = z.object({
-  agent_id: z.string().min(1),
-  name: z.string().min(1),
-  entries: z.array(batchEntrySchema).min(1),
-  schedule_at: z.string().optional(),
-  calling_hours: z
-    .object({ start: z.string().regex(/^\d{2}:\d{2}$/), end: z.string().regex(/^\d{2}:\d{2}$/) })
-    .optional(),
-  delay_scale: z.number().min(0).default(0.5),
-  provider: z.enum(["simulated", "talko"]).default("simulated"),
-  from_number: z.string().optional(),
-  talko_api_key: z.string().optional(),
-  partner_id: z.string().optional(),
+export const createBatchSchema = z
+  .object({
+    agent_id: z.string().min(1),
+    name: z.string().min(1),
+    // Manual entries, lead_list_ids, or both — backend rejects the request
+    // only if the two together still resolve to zero entries (same rule
+    // enforced below, mirroring CreateBatchRequest's model_validator).
+    entries: z.array(batchEntrySchema).default([]),
+    lead_list_ids: z.array(z.string()).optional(),
+    schedule_at: z.string().optional(),
+    calling_hours: z
+      .object({ start: z.string().regex(/^\d{2}:\d{2}$/), end: z.string().regex(/^\d{2}:\d{2}$/) })
+      .optional(),
+    delay_scale: z.number().min(0).default(0.5),
+    provider: z.enum(["simulated", "talko"]).default("simulated"),
+    from_number: z.string().optional(),
+    talko_api_key: z.string().optional(),
+    partner_id: z.string().optional(),
+  })
+  .refine((input) => input.entries.length > 0 || (input.lead_list_ids?.length ?? 0) > 0, {
+    message: "entries or lead_list_ids is required",
+    path: ["entries"],
+  });
+
+/** Zod mirror of voiceai/voiceai/modules/lead_lists/schemas.py (LeadListView/CampaignLeadView). */
+export const leadListSchema = z.object({
+  list_id: z.string(),
+  name: z.string(),
+  source_type: z.string(),
+  field_mapping: z.record(z.string(), z.string()).default({}),
+  duplicate_option: z.enum(["skip", "overwrite", "clone"]),
+  lead_count: z.number(),
+  sync_mode: z.string(),
+  last_synced_at: z.string().nullable(),
+  created_at: z.string(),
 });
+
+export const leadListListSchema = z.array(leadListSchema);
+
+export const campaignLeadSchema = z.object({
+  lead_id: z.string(),
+  lead_list_id: z.string(),
+  phone: z.string(),
+  name: z.string().nullable(),
+  custom_fields: z.record(z.string(), z.unknown()).default({}),
+});
+
+export const campaignLeadListSchema = z.array(campaignLeadSchema);
 
 export const talkoPartnerViewSchema = z.object({
   partner_id: z.string(),
@@ -311,6 +346,9 @@ export const createToolSchema = z
     url: z.string().nullable().optional(),
     method: z.string().default("POST"),
     auth_ref: z.string().nullable().optional(),
+    /** A `PartnerCredential` id to attach, resolved server-side into
+     *  `auth_ref`; wins over a raw `auth_ref` when both are sent. */
+    credential_id: z.string().nullable().optional(),
     timeout_s: z.number().int().min(1).max(120).default(10),
     deprecated: z.boolean().default(false),
   })
@@ -720,6 +758,8 @@ export type UpdateTalkoPartnerInput = z.input<typeof updateTalkoPartnerSchema>;
 export type Batch = z.infer<typeof batchSchema>;
 export type BatchEntry = z.infer<typeof batchEntrySchema>;
 export type CreateBatchInput = z.input<typeof createBatchSchema>;
+export type LeadList = z.infer<typeof leadListSchema>;
+export type CampaignLead = z.infer<typeof campaignLeadSchema>;
 export type PhoneNumber = z.infer<typeof phoneNumberSchema>;
 export type KnowledgeBase = z.infer<typeof knowledgeBaseSchema>;
 export type CreateKBInput = z.input<typeof createKBSchema>;

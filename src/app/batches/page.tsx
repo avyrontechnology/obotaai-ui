@@ -36,6 +36,7 @@ function BatchesContent() {
   // ?agent= from the agent overview filters the list and prefills the
   // create dialog. ?new= auto-opens the dialog (Launch Campaign flow).
   const deepLinkedAgent = searchParams.get("agent") ?? undefined;
+  const deepLinkedLeadListId = searchParams.get("lead_list_id") ?? undefined;
   const canWrite = useCan("batches.write");
   // Auto-open is param-driven; the dialog itself gates submission by role.
   const [dialogOpen, setDialogOpen] = useState(() => searchParams.get("new") !== null);
@@ -270,6 +271,7 @@ function BatchesContent() {
         open={dialogOpen}
         onClose={() => setDialogOpen(false)}
         initialAgentId={deepLinkedAgent ?? ""}
+        initialLeadListIds={deepLinkedLeadListId ? [deepLinkedLeadListId] : undefined}
       />
     </div>
   );

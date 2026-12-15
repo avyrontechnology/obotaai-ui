@@ -20,6 +20,7 @@ export type Action =
   | "calls.simulate"
   | "calls.live"
   | "batches.write"
+  | "leadLists.write"
   | "library.import"
   | "graphs.write"
   | "workflows.write"
@@ -35,6 +36,7 @@ const MIN_ROLE: Record<Action, Role> = {
   "calls.simulate": "member",
   "calls.live": "member",
   "batches.write": "member",
+  "leadLists.write": "member",
   "library.import": "member",
   "graphs.write": "member",
   "workflows.write": "member",

@@ -11,6 +11,7 @@ import {
   Plug,
   Settings,
   User,
+  Users,
   Workflow,
   Wrench,
   type LucideIcon,
@@ -60,6 +61,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "Call History", href: "/calls", icon: PhoneCall, match: startsWith("/calls") },
       { label: "Campaigns", href: "/batches", icon: Layers, match: startsWith("/batches") },
+      { label: "Lead Lists", href: "/lead-lists", icon: Users, match: startsWith("/lead-lists") },
     ],
   },
   {
