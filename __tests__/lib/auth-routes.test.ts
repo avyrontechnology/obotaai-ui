@@ -1,4 +1,4 @@
-import { isPublicAuthPath, sanitizeReturnTo } from "@/lib/auth-routes";
+import { isPublicAuthPath, isPublicWidgetPath, sanitizeReturnTo } from "@/lib/auth-routes";
 
 describe("auth routes", () => {
   it("treats only the auth pages as public", () => {
@@ -19,5 +19,13 @@ describe("auth routes", () => {
     expect(sanitizeReturnTo("/signup")).toBeNull();
     expect(sanitizeReturnTo("/login")).toBeNull();
     expect(sanitizeReturnTo(null)).toBeNull();
+  });
+
+  it("treats only the embeddable widget page as the public widget path", () => {
+    expect(isPublicWidgetPath("/widget/chat")).toBe(true);
+    expect(isPublicWidgetPath("/widget/chat/")).toBe(true);
+    expect(isPublicWidgetPath("/widget/chatx")).toBe(false);
+    expect(isPublicWidgetPath("/widget")).toBe(false);
+    expect(isPublicWidgetPath("/agents")).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  Code2,
   Cpu,
   Database,
   MessageSquareText,
@@ -24,7 +25,8 @@ export type SectionId =
   | "behavior"
   | "inbound"
   | "analytics"
-  | "channel";
+  | "channel"
+  | "embed";
 
 export interface ConfigSection {
   id: SectionId;
@@ -88,6 +90,11 @@ export const CONFIG_GROUPS: ConfigGroup[] = [
     id: "observe",
     label: "Observability",
     sections: [{ id: "analytics", label: "Webhooks · /webhooks", icon: BarChart3, types: ALL }],
+  },
+  {
+    id: "embed",
+    label: "Embed & Widgets",
+    sections: [{ id: "embed", label: "Website Widget · /widget", icon: Code2, types: ALL }],
   },
 ];
 

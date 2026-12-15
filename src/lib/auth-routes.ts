@@ -13,6 +13,23 @@ export function isPublicAuthPath(pathname: string): boolean {
   return PUBLIC_AUTH_PATHS.some((route) => pathname === route || pathname.startsWith(`${route}/`));
 }
 
+/**
+ * The embeddable widget chat page (spec 0038 Phase E). Unlike the auth paths
+ * above, this one must render identically whether or not the visitor's
+ * browser happens to carry an admin session cookie — it is addressed from a
+ * third-party site's `<iframe>`, authenticated by a widget secret in the URL
+ * fragment, never by that cookie. So it gets its own check: `proxy.ts` must
+ * skip the session gate entirely here (not just "skip the redirect-to-login
+ * half"), and `AppShell` must render it chromeless without folding it into
+ * `isPublicAuthPath` (which also feeds the "bounce an authenticated visitor
+ * away" rule and `sanitizeReturnTo` — neither applies to this page).
+ */
+export const WIDGET_PUBLIC_PATH = "/widget/chat";
+
+export function isPublicWidgetPath(pathname: string): boolean {
+  return pathname === WIDGET_PUBLIC_PATH || pathname.startsWith(`${WIDGET_PUBLIC_PATH}/`);
+}
+
 /** Where to land after signing in (set by the proxy / 401 bounce). */
 export const RETURN_TO_COOKIE = "otoba_return_to";
 /** Set right before a 401 bounce so the proxy drops the stale session

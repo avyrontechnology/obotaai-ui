@@ -742,6 +742,21 @@ export const resetResponseSchema = z.object({
   cleared: z.record(z.string(), z.number()),
 });
 
+/** Zod mirror of voiceai/voiceai/modules/widget/schemas.py (spec 0038 Phase E). */
+export const widgetSecretIssuedSchema = z.object({
+  agent_id: z.string(),
+  secret: z.string(),
+  iframe_snippet: z.string(),
+  react_snippet: z.string(),
+});
+
+export const widgetStatusSchema = z.object({
+  agent_id: z.string(),
+  enabled: z.boolean(),
+  rotated_at: z.string().nullable(),
+  created_at: z.string().nullable(),
+});
+
 export type Execution = z.infer<typeof executionSchema>;
 export type RecordingStatus = z.infer<typeof recordingStatusSchema>;
 export type InboundScreening = z.infer<typeof inboundScreeningSchema>;
@@ -767,6 +782,8 @@ export type AgentTool = z.infer<typeof toolSchema>;
 export type CreateToolInput = z.input<typeof createToolSchema>;
 export type Webhook = z.infer<typeof webhookSchema>;
 export type CreateWebhookInput = z.input<typeof createWebhookSchema>;
+export type WidgetSecretIssued = z.infer<typeof widgetSecretIssuedSchema>;
+export type WidgetStatus = z.infer<typeof widgetStatusSchema>;
 export type Wallet = z.infer<typeof walletSchema>;
 export type TopUpInput = z.infer<typeof topUpSchema>;
 export type LedgerEntry = z.infer<typeof ledgerEntrySchema>;

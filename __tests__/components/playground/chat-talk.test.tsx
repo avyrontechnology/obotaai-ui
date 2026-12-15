@@ -134,7 +134,13 @@ describe("ChatTalk over HTTP (specs 0038 + 0039)", () => {
       const body = JSON.parse((options.body as string) ?? "{}");
       if (body.message === " ") return Promise.resolve(errorBody(400, "Message must not be blank"));
       return Promise.resolve(
-        sseBody(["data: Hel\n\nda", "ta: lo\n\ndata: [DONE]\n\n"], { "x-session-id": "ses_1" })
+        sseBody(
+          [
+            'event: token\ndata: {"text":"Hel"}\n\n',
+            'event: token\ndata: {"text":"lo"}\n\ndata: [DONE]\n\n',
+          ],
+          { "x-session-id": "ses_1" }
+        )
       );
     });
     mockedApiClient.mockResolvedValue([

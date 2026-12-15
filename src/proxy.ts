@@ -3,10 +3,27 @@ import {
   RETURN_TO_COOKIE,
   SIGNED_OUT_COOKIE,
   isPublicAuthPath,
+  isPublicWidgetPath,
   sanitizeReturnTo,
 } from "@/lib/auth-routes";
 
 const SESSION_COOKIE = "otoba_session";
+
+/**
+ * Clickjacking guard (spec 0038 Phase E). Every page is `frame-ancestors
+ * 'self'` by default — the authenticated console must never render inside
+ * someone else's frame. The one deliberate exception is the embeddable
+ * widget page itself, which exists ONLY to be framed by a third-party
+ * site; any origin may embed it, since the real access control is the
+ * per-agent secret in the URL fragment, not the framing origin.
+ */
+const DEFAULT_CSP = "frame-ancestors 'self'";
+const WIDGET_CSP = "frame-ancestors *";
+
+function withCsp(response: NextResponse, pathname: string): NextResponse {
+  response.headers.set("Content-Security-Policy", isPublicWidgetPath(pathname) ? WIDGET_CSP : DEFAULT_CSP);
+  return response;
+}
 
 /**
  * Session-presence gate. Validity is checked server-side on every API call
@@ -39,9 +56,12 @@ export function proxy(request: NextRequest) {
     pathname.startsWith("/api/") ||
     pathname.startsWith("/brand") ||
     pathname === "/favicon.ico" ||
-    pathname.includes(".")
+    pathname.includes(".") ||
+    // Public embeddable widget page: no session gate either way (see
+    // `isPublicWidgetPath`'s doc — it never bounces, authenticated or not).
+    isPublicWidgetPath(pathname)
   ) {
-    return NextResponse.next();
+    return withCsp(NextResponse.next(), pathname);
   }
 
   const isPublic = isPublicAuthPath(pathname);
@@ -50,7 +70,7 @@ export function proxy(request: NextRequest) {
   if (!isPublic && !hasSession && !isSameSiteDeployment(request)) {
     // Cross-site UI/API: the cookie check above can never pass here.
     // Render the route and let api-client's 401 → /login redirect decide.
-    return NextResponse.next();
+    return withCsp(NextResponse.next(), pathname);
   }
 
   if (!isPublic && !hasSession) {
@@ -60,7 +80,7 @@ export function proxy(request: NextRequest) {
     if (returnTo) {
       response.cookies.set(RETURN_TO_COOKIE, returnTo, { path: "/", maxAge: 600, sameSite: "lax" });
     }
-    return response;
+    return withCsp(response, pathname);
   }
   if (isPublic && hasSession && pathname !== "/accept-invite") {
     // A 401 bounce flags the session as stale: drop it and show the page
@@ -69,11 +89,11 @@ export function proxy(request: NextRequest) {
       const response = NextResponse.next();
       response.cookies.delete(SESSION_COOKIE);
       response.cookies.delete(SIGNED_OUT_COOKIE);
-      return response;
+      return withCsp(response, pathname);
     }
-    return NextResponse.redirect(new URL("/", request.url));
+    return withCsp(NextResponse.redirect(new URL("/", request.url)), pathname);
   }
-  return NextResponse.next();
+  return withCsp(NextResponse.next(), pathname);
 }
 
 export const config = {

@@ -9,12 +9,14 @@ import { TopBar } from "./top-bar";
 import { CommandDock } from "./command-dock";
 import { useSuspendedWorkspace } from "@/lib/rbac";
 import { useLogout } from "@/services/auth";
-import { isPublicAuthPath, markSuspended } from "@/lib/auth-routes";
+import { isPublicAuthPath, isPublicWidgetPath, markSuspended } from "@/lib/auth-routes";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  // Auth pages render chromeless (no sidebar/topbar/command palette).
-  if (isPublicAuthPath(pathname)) {
+  // Auth pages and the embeddable widget page render chromeless (no
+  // sidebar/topbar/command palette) — the widget page is also never routed
+  // through `AuthedShell`'s session assumptions, since it has none.
+  if (isPublicAuthPath(pathname) || isPublicWidgetPath(pathname)) {
     return <div className="min-h-screen bg-background text-foreground">{children}</div>;
   }
   return <AuthedShell>{children}</AuthedShell>;

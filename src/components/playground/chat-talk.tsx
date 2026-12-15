@@ -9,6 +9,7 @@ import {
   probeChatEndpoint,
   useChatHistory,
   useSendChatTurn,
+  type ChatToolEvent,
 } from "@/services/platform/chat";
 import type { ChatHistory } from "@/lib/schemas/chat";
 import { subscribePlaygroundBus } from "@/lib/playground-bus";
@@ -31,6 +32,12 @@ type ChatTransport = "http" | "ws";
 
 type ChatTurn = SessionTurn;
 
+/** Render a `tool_call`/`tool_result` SSE event as a short system-turn label. */
+function toolEventLabel(event: ChatToolEvent): string {
+  if (event.type === "tool_call") return `Calling tool ${event.toolId}…`;
+  return event.success ? `Tool ${event.toolId} succeeded.` : `Tool ${event.toolId} failed: ${event.summary ?? "unknown error"}`;
+}
+
 function formatClock(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
@@ -47,8 +54,8 @@ function backlogTurns(history: ChatHistory | undefined): ChatTurn[] {
     for (const message of session.messages) {
       turns.push({
         id: --id,
-        role: message.role === "assistant" ? "agent" : "user",
-        text: message.content,
+        role: message.role === "assistant" ? "agent" : message.role === "tool" ? "system" : "user",
+        text: message.role === "tool" ? `Tool result: ${message.content}` : message.content,
         ts: formatClock(message.ts),
       });
     }
@@ -278,6 +285,7 @@ export function ChatTalk({
           sessionId: sessionId ?? undefined,
           signal: controller.signal,
           onToken: (replySoFar) => setPendingText(replySoFar),
+          onToolEvent: (event) => pushTurn("system", toolEventLabel(event)),
         },
         {
           onSuccess: ({ reply, sessionId: next }) => {
@@ -296,6 +304,10 @@ export function ChatTalk({
               setError("This agent doesn't serve the chat channel — use voice or pick a chat agent.");
             } else if (e instanceof Error && e.name === "AbortError") {
               pushTurn("system", "Send cancelled.");
+            } else if (e instanceof Error && e.message) {
+              // In-band `error` SSE frame (spec 0038 Phase D): the stream already
+              // started 200, so the failure rides the body, not the HTTP status.
+              setError(e.message);
             } else {
               setError("Send failed — the chat backend didn't answer. Try again.");
             }
