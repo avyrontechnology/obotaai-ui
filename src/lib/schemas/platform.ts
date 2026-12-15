@@ -757,6 +757,19 @@ export const widgetStatusSchema = z.object({
   created_at: z.string().nullable(),
 });
 
+/** Zod mirror of voiceai/voiceai/modules/orchestration/schemas.py's `AgentRouteView` (Feature 5). */
+export const agentRouteSchema = z.object({
+  route_id: z.string(),
+  parent_agent_id: z.string(),
+  child_agent_id: z.string(),
+  routing_description_override: z.string().nullable(),
+  is_active: z.boolean(),
+  priority: z.number(),
+  created_at: z.string(),
+});
+
+export const agentRouteListSchema = z.array(agentRouteSchema);
+
 export type Execution = z.infer<typeof executionSchema>;
 export type RecordingStatus = z.infer<typeof recordingStatusSchema>;
 export type InboundScreening = z.infer<typeof inboundScreeningSchema>;
@@ -784,6 +797,7 @@ export type Webhook = z.infer<typeof webhookSchema>;
 export type CreateWebhookInput = z.input<typeof createWebhookSchema>;
 export type WidgetSecretIssued = z.infer<typeof widgetSecretIssuedSchema>;
 export type WidgetStatus = z.infer<typeof widgetStatusSchema>;
+export type AgentRoute = z.infer<typeof agentRouteSchema>;
 export type Wallet = z.infer<typeof walletSchema>;
 export type TopUpInput = z.infer<typeof topUpSchema>;
 export type LedgerEntry = z.infer<typeof ledgerEntrySchema>;

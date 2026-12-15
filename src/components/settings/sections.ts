@@ -3,6 +3,7 @@ import {
   Code2,
   Cpu,
   Database,
+  GitBranch,
   MessageSquareText,
   Mic,
   PhoneIncoming,
@@ -26,7 +27,8 @@ export type SectionId =
   | "inbound"
   | "analytics"
   | "channel"
-  | "embed";
+  | "embed"
+  | "orchestration";
 
 export interface ConfigSection {
   id: SectionId;
@@ -76,6 +78,7 @@ export const CONFIG_GROUPS: ConfigGroup[] = [
       { id: "llm", label: "LLM", icon: Cpu, types: ["voice", "text", "s2s"] },
       { id: "tools", label: "Tools · /tools", icon: Wrench, types: ALL },
       { id: "rag", label: "Knowledge · /knowledgebases", icon: Database, types: ALL },
+      { id: "orchestration", label: "Delegation · /routes", icon: GitBranch, types: ALL },
     ],
   },
   {

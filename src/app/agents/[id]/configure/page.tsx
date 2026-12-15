@@ -27,6 +27,7 @@ import { ToolsConfigForm } from "@/components/settings/tools-config";
 import { AnalyticsConfigForm } from "@/components/settings/analytics-config";
 import { InboundConfigForm } from "@/components/settings/inbound-config";
 import { EmbedConfigForm } from "@/components/settings/embed-config";
+import { OrchestrationConfigForm } from "@/components/settings/orchestration-config";
 import { useForm, FormProvider, useWatch } from "react-hook-form";
 import { agentConfigSchema, AgentConfigData, type AgentData } from "@/lib/schemas/agent";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -359,6 +360,7 @@ export default function AgentConfigurePage({ params }: { params: Promise<{ id: s
                   {effectiveSection === "analytics" && <AnalyticsConfigForm agentId={id} />}
                   {effectiveSection === "inbound" && <InboundConfigForm agentId={id} />}
                   {effectiveSection === "embed" && <EmbedConfigForm agentId={id} />}
+                  {effectiveSection === "orchestration" && <OrchestrationConfigForm agentId={id} />}
                   {/* Channel section (Dev A owns ChannelSwitcher; the
                       sections.ts "channel" entry makes this branch live). */}
                   {effectiveSection === "channel" && (
