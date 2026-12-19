@@ -2,10 +2,17 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Check, Loader2 } from "lucide-react";
 import { OnboardingGuard } from "@/components/onboarding/onboarding-guard";
 import { OnboardingShell } from "@/components/onboarding/onboarding-shell";
 import { REFERRAL_OPTIONS } from "@/components/onboarding/onboarding-constants";
+import {
+  fadeUpItem,
+  pillItem,
+  staggerContainer,
+  tightStaggerContainer,
+} from "@/components/onboarding/onboarding-motion";
 import type {
   ActiveOnboardingStateResponse,
   ReferralSource,
@@ -60,15 +67,24 @@ function ReferralForm({ initialState }: { initialState: ActiveOnboardingStateRes
   };
 
   return (
-    <div className="w-full max-w-[600px] flex flex-col items-center text-center">
-      <h1 className="text-[30px] font-bold tracking-[-0.025em] text-[#111827] leading-tight">
+    <motion.div
+      variants={staggerContainer}
+      initial="hidden"
+      animate="visible"
+      className="w-full max-w-[600px] flex flex-col items-center text-center"
+    >
+      <motion.h1
+        variants={fadeUpItem}
+        className="text-[30px] font-bold tracking-[-0.025em] text-[#111827] leading-tight"
+      >
         How did you hear about otoba?
-      </h1>
-      <p className="mt-2 text-[15px] text-[#6B7280]">
+      </motion.h1>
+      <motion.p variants={fadeUpItem} className="mt-2 text-[15px] text-[#6B7280]">
         Optional. It helps us know where to show up.
-      </p>
+      </motion.p>
 
-      <div
+      <motion.div
+        variants={tightStaggerContainer}
         role="radiogroup"
         aria-label="How you heard about otoba"
         className="mt-8 flex flex-wrap items-center justify-center gap-2.5"
@@ -76,8 +92,11 @@ function ReferralForm({ initialState }: { initialState: ActiveOnboardingStateRes
         {REFERRAL_OPTIONS.map((option) => {
           const isSelected = selected === option.value;
           return (
-            <button
+            <motion.button
               key={option.value}
+              variants={pillItem}
+              whileHover={{ y: -1, transition: { duration: 0.18 } }}
+              whileTap={{ scale: 0.96 }}
               type="button"
               role="radio"
               aria-checked={isSelected}
@@ -86,7 +105,7 @@ function ReferralForm({ initialState }: { initialState: ActiveOnboardingStateRes
                 if (errorMsg) setErrorMsg(null);
               }}
               className={cn(
-                "inline-flex h-10 items-center gap-1.5 rounded-full border px-4 text-[13.5px] font-medium transition-all whitespace-nowrap",
+                "inline-flex h-10 items-center gap-1.5 rounded-full border px-4 text-[13.5px] font-medium transition-all duration-250 whitespace-nowrap",
                 "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#5B3FF5]/15",
                 isSelected
                   ? "border-[#5B3FF5] bg-[#F3F0FF] text-[#5B3FF5]"
@@ -95,27 +114,36 @@ function ReferralForm({ initialState }: { initialState: ActiveOnboardingStateRes
             >
               {isSelected && <Check className="h-3.5 w-3.5" strokeWidth={2.75} aria-hidden="true" />}
               <span>{option.label}</span>
-            </button>
+            </motion.button>
           );
         })}
-      </div>
+      </motion.div>
 
-      {selected === "other" && (
-        <div className="mt-5 w-full max-w-[360px] text-left">
-          <label htmlFor="referral-other" className="block text-[13px] font-medium text-[#374151] mb-1.5">
-            Where did you find us? <span className="font-normal text-[#9CA3AF]">(optional)</span>
-          </label>
-          <input
-            id="referral-other"
-            type="text"
-            maxLength={200}
-            value={otherText}
-            onChange={(event) => setOtherText(event.target.value)}
-            placeholder="Podcast, X, Discord..."
-            className="h-11 w-full rounded-[10px] border border-[#D8DCE3] bg-white px-3.5 text-[14.5px] text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#5B3FF5] focus:ring-[3px] focus:ring-[#5B3FF5]/15"
-          />
-        </div>
-      )}
+      <AnimatePresence initial={false}>
+        {selected === "other" && (
+          <motion.div
+            key="referral-other-field"
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="mt-5 w-full max-w-[360px] text-left"
+          >
+            <label htmlFor="referral-other" className="block text-[13px] font-medium text-[#374151] mb-1.5">
+              Where did you find us? <span className="font-normal text-[#9CA3AF]">(optional)</span>
+            </label>
+            <input
+              id="referral-other"
+              type="text"
+              maxLength={200}
+              value={otherText}
+              onChange={(event) => setOtherText(event.target.value)}
+              placeholder="Podcast, X, Discord..."
+              className="h-11 w-full rounded-[10px] border border-[#D8DCE3] bg-white px-3.5 text-[14.5px] text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#5B3FF5] focus:ring-[3px] focus:ring-[#5B3FF5]/15"
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {errorMsg && (
         <p role="alert" className="mt-5 text-[13px] text-red-600">
@@ -123,7 +151,7 @@ function ReferralForm({ initialState }: { initialState: ActiveOnboardingStateRes
         </p>
       )}
 
-      <div className="mt-8 flex items-center justify-center gap-6">
+      <motion.div variants={fadeUpItem} className="mt-8 flex items-center justify-center gap-6">
         <button
           type="button"
           onClick={() => void handleSkip()}
@@ -132,7 +160,8 @@ function ReferralForm({ initialState }: { initialState: ActiveOnboardingStateRes
         >
           Skip
         </button>
-        <button
+        <motion.button
+          whileTap={{ scale: 0.97 }}
           type="button"
           onClick={() => void handleContinue()}
           disabled={!selected || saveReferral.isPending}
@@ -146,8 +175,8 @@ function ReferralForm({ initialState }: { initialState: ActiveOnboardingStateRes
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </>
           )}
-        </button>
-      </div>
-    </div>
+        </motion.button>
+      </motion.div>
+    </motion.div>
   );
 }

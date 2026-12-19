@@ -7,6 +7,7 @@ const push = jest.fn();
 let currentSearch = "";
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push, refresh: jest.fn() }),
+  usePathname: () => "/signup",
   useSearchParams: () => new URLSearchParams(currentSearch),
 }));
 

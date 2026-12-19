@@ -2,6 +2,7 @@
 
 import { useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { motion } from "framer-motion";
 import { Loader2 } from "lucide-react";
 import { ApiError } from "@/lib/api-client";
 import { useMounted } from "@/lib/use-mounted";
@@ -82,5 +83,14 @@ export function OnboardingGuard({
     );
   }
 
-  return <>{children({ ...data, onboarding: data.onboarding })}</>;
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 18, scale: 0.985, filter: "blur(3px)" }}
+      animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+      transition={{ duration: 0.52, ease: [0.22, 1, 0.36, 1] }}
+      className="w-full flex flex-col items-center"
+    >
+      {children({ ...data, onboarding: data.onboarding })}
+    </motion.div>
+  );
 }

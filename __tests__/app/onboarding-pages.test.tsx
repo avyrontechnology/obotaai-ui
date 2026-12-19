@@ -13,6 +13,7 @@ const push = jest.fn();
 const replace = jest.fn();
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push, replace, refresh: jest.fn() }),
+  usePathname: () => "/onboarding",
   useSearchParams: () => new URLSearchParams(""),
 }));
 
@@ -183,7 +184,7 @@ describe("Onboarding screens 04–08", () => {
     expect(screen.getByText("Created your Acme workspace")).toBeInTheDocument();
 
     act(() => {
-      jest.advanceTimersByTime(500);
+      jest.advanceTimersByTime(950);
     });
     expect(replace).toHaveBeenCalledWith("/onboarding/ready");
   });

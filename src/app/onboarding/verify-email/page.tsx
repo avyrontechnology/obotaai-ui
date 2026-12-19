@@ -3,9 +3,11 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { motion } from "framer-motion";
 import { Loader2, Mail } from "lucide-react";
 import { OnboardingShell } from "@/components/onboarding/onboarding-shell";
 import { OtpInput } from "@/components/onboarding/otp-input";
+import { EASE_SMOOTH, fadeUpItem, staggerContainer } from "@/components/onboarding/onboarding-motion";
 import { ApiError } from "@/lib/api-client";
 import {
   loadPendingVerification,
@@ -135,19 +137,34 @@ function VerifyEmailContent() {
 
   return (
     <OnboardingShell>
-      <div className="w-full max-w-[380px] flex flex-col items-center text-center">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3F0FF] text-[#5B3FF5]">
+      <motion.div
+        variants={staggerContainer}
+        initial="hidden"
+        animate="visible"
+        className="w-full max-w-[380px] flex flex-col items-center text-center"
+      >
+        <motion.div
+          variants={{
+            hidden: { opacity: 0, scale: 0.8, y: 12 },
+            visible: { opacity: 1, scale: 1, y: 0, transition: { duration: 0.5, ease: EASE_SMOOTH } },
+          }}
+          className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3F0FF] text-[#5B3FF5]"
+        >
           <Mail className="h-5 w-5" aria-hidden="true" />
-        </div>
+        </motion.div>
 
-        <h1 className="mt-6 text-[30px] font-bold tracking-[-0.025em] text-[#111827] leading-tight">
+        <motion.h1
+          variants={fadeUpItem}
+          className="mt-6 text-[30px] font-bold tracking-[-0.025em] text-[#111827] leading-tight"
+        >
           Check your inbox
-        </h1>
-        <p className="mt-2 text-[15px] text-[#6B7280]">
+        </motion.h1>
+        <motion.p variants={fadeUpItem} className="mt-2 text-[15px] text-[#6B7280]">
           We sent a 6-digit code to <span className="font-medium text-[#374151]">{pending.email}</span>
-        </p>
+        </motion.p>
 
-        <form
+        <motion.form
+          variants={fadeUpItem}
           onSubmit={(event) => {
             event.preventDefault();
             void submitCode(otp);
@@ -169,7 +186,9 @@ function VerifyEmailContent() {
           />
 
           {errorMsg && (
-            <p
+            <motion.p
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
               role="alert"
               className="mt-4 w-full max-w-[348px] rounded-[10px] border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] text-red-700"
             >
@@ -179,13 +198,18 @@ function VerifyEmailContent() {
                   Sign up again
                 </Link>
               )}
-            </p>
+            </motion.p>
           )}
 
           {resentNotice && !errorMsg && (
-            <p role="status" className="mt-4 text-[13px] font-medium text-[#159A5B]">
+            <motion.p
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              role="status"
+              className="mt-4 text-[13px] font-medium text-[#159A5B]"
+            >
               A new verification code has been sent.
-            </p>
+            </motion.p>
           )}
 
           <button
@@ -199,9 +223,10 @@ function VerifyEmailContent() {
               "Verify and continue"
             )}
           </button>
-        </form>
+        </motion.form>
 
-        <button
+        <motion.button
+          variants={fadeUpItem}
           type="button"
           onClick={() => void handleResend()}
           disabled={cooldownRemaining > 0 || resend.isPending}
@@ -212,8 +237,8 @@ function VerifyEmailContent() {
             : cooldownRemaining > 0
               ? `Resend code in ${cooldownRemaining}s`
               : "Resend code"}
-        </button>
-      </div>
+        </motion.button>
+      </motion.div>
     </OnboardingShell>
   );
 }

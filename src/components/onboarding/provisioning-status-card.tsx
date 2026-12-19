@@ -1,7 +1,9 @@
 "use client";
 
+import { motion } from "framer-motion";
 import { AlertCircle, Check, Loader2 } from "lucide-react";
 import type { ProvisioningStep } from "@/lib/schemas/onboarding";
+import { EASE_SMOOTH, staggerContainer } from "./onboarding-motion";
 import { cn } from "@/lib/utils";
 
 /**
@@ -30,16 +32,31 @@ export function ProvisioningStatusCard({
       role="status"
       aria-live="polite"
     >
-      <ul className="space-y-4">
+      <motion.ul
+        variants={staggerContainer}
+        initial="hidden"
+        animate="visible"
+        className="space-y-4"
+      >
         {steps.map((step) => (
-          <li key={step.key} className="flex items-center gap-3.5">
+          <motion.li
+            key={step.key}
+            variants={{
+              hidden: { opacity: 0, x: -10 },
+              visible: { opacity: 1, x: 0, transition: { duration: 0.45, ease: EASE_SMOOTH } },
+            }}
+            className="flex items-center gap-3.5"
+          >
             {step.status === "completed" && (
-              <span
+              <motion.span
+                initial={{ scale: 0.55, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ type: "spring", stiffness: 280, damping: 20 }}
                 className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#159A5B] text-white"
                 aria-label="Completed"
               >
                 <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />
-              </span>
+              </motion.span>
             )}
             {step.status === "in_progress" && (
               <span
@@ -65,7 +82,7 @@ export function ProvisioningStatusCard({
             )}
             <span
               className={cn(
-                "text-[15px] leading-snug",
+                "text-[15px] leading-snug transition-colors duration-500",
                 step.status === "pending"
                   ? "text-[#6B7280] font-normal"
                   : step.status === "failed"
@@ -75,9 +92,9 @@ export function ProvisioningStatusCard({
             >
               {step.label}
             </span>
-          </li>
+          </motion.li>
         ))}
-      </ul>
+      </motion.ul>
 
       {hasFailure && (
         <div className="mt-5 border-t border-[#F2F4F7] pt-4 flex flex-col gap-3">

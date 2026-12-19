@@ -5,11 +5,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { FormProvider, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { motion } from "framer-motion";
 import { Loader2 } from "lucide-react";
 import { LegacyOwnerSignup } from "@/components/auth/legacy-owner-signup";
 import { GoogleMark } from "@/components/auth/fields";
 import { LegalDialog, type LegalDoc } from "@/components/auth/info-dialogs";
 import { OnboardingShell } from "@/components/onboarding/onboarding-shell";
+import { fadeUpItem, staggerContainer } from "@/components/onboarding/onboarding-motion";
 import { ApiError } from "@/lib/api-client";
 import {
   onboardingSignupFormSchema,
@@ -74,16 +76,26 @@ function OnboardingSignupScreen() {
 
   return (
     <OnboardingShell>
-      <div className="w-full max-w-[360px] flex flex-col items-center">
-        <h1 className="text-[30px] font-bold tracking-[-0.025em] text-[#111827] text-center leading-tight">
+      <motion.div
+        variants={staggerContainer}
+        initial="hidden"
+        animate="visible"
+        className="w-full max-w-[360px] flex flex-col items-center"
+      >
+        <motion.h1
+          variants={fadeUpItem}
+          className="text-[30px] font-bold tracking-[-0.025em] text-[#111827] text-center leading-tight"
+        >
           Create your account
-        </h1>
-        <p className="mt-2 text-[15px] text-[#6B7280] text-center">
+        </motion.h1>
+        <motion.p variants={fadeUpItem} className="mt-2 text-[15px] text-[#6B7280] text-center">
           Start free. No password to remember.
-        </p>
+        </motion.p>
 
         {/* Static Google SSO trigger — wired to Better Auth in a follow-up step. */}
-        <button
+        <motion.button
+          variants={fadeUpItem}
+          whileTap={{ scale: 0.985 }}
           type="button"
           onClick={() => setSsoNotice(true)}
           aria-describedby={ssoNotice ? "google-sso-notice" : undefined}
@@ -91,25 +103,32 @@ function OnboardingSignupScreen() {
         >
           <GoogleMark />
           <span>Continue with Google</span>
-        </button>
+        </motion.button>
         {ssoNotice && (
-          <p
+          <motion.p
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
             id="google-sso-notice"
             role="status"
             className="mt-2 w-full text-center text-[12.5px] text-[#6B7280]"
           >
             Google sign-in is coming soon — continue with your work email below.
-          </p>
+          </motion.p>
         )}
 
-        <div className="my-5 flex w-full items-center gap-3.5" aria-hidden="true">
+        <motion.div variants={fadeUpItem} className="my-5 flex w-full items-center gap-3.5" aria-hidden="true">
           <span className="h-px flex-1 bg-[#E5E7EB]" />
           <span className="text-[12.5px] text-[#9CA3AF]">or</span>
           <span className="h-px flex-1 bg-[#E5E7EB]" />
-        </div>
+        </motion.div>
 
         <FormProvider {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="w-full space-y-4" noValidate>
+          <motion.form
+            variants={fadeUpItem}
+            onSubmit={form.handleSubmit(onSubmit)}
+            className="w-full space-y-4"
+            noValidate
+          >
             <div className="flex flex-col gap-1.5">
               <label htmlFor="onboarding-first-name" className="text-[13px] font-medium text-[#374151]">
                 First name
@@ -177,10 +196,10 @@ function OnboardingSignupScreen() {
                 "Continue"
               )}
             </button>
-          </form>
+          </motion.form>
         </FormProvider>
 
-        <p className="mt-5 text-center text-[12.5px] leading-relaxed text-[#6B7280]">
+        <motion.p variants={fadeUpItem} className="mt-5 text-center text-[12.5px] leading-relaxed text-[#6B7280]">
           By continuing you agree to our{" "}
           <button
             type="button"
@@ -198,9 +217,9 @@ function OnboardingSignupScreen() {
             Privacy Policy
           </button>
           .
-        </p>
+        </motion.p>
 
-        <p className="mt-6 text-center text-[13.5px] text-[#6B7280]">
+        <motion.p variants={fadeUpItem} className="mt-6 text-center text-[13.5px] text-[#6B7280]">
           Already have an account?{" "}
           <Link
             href="/login"
@@ -208,8 +227,8 @@ function OnboardingSignupScreen() {
           >
             Log in
           </Link>
-        </p>
-      </div>
+        </motion.p>
+      </motion.div>
 
       <LegalDialog doc={legalDoc} onChange={setLegalDoc} onClose={() => setLegalDoc(null)} />
     </OnboardingShell>

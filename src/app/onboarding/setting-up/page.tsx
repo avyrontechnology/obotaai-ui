@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { motion } from "framer-motion";
 import { OnboardingGuard } from "@/components/onboarding/onboarding-guard";
 import { OnboardingShell } from "@/components/onboarding/onboarding-shell";
 import { ProvisioningStatusCard } from "@/components/onboarding/provisioning-status-card";
+import { fadeUpItem, staggerContainer } from "@/components/onboarding/onboarding-motion";
 import {
   PROVISIONING_TIMEOUT_MS,
   getAgentFocusLabel,
@@ -15,7 +17,7 @@ import {
   useRetryProvisioning,
 } from "@/services/onboarding";
 
-const READY_SETTLE_DELAY_MS = 450;
+const READY_SETTLE_DELAY_MS = 900;
 
 export default function OnboardingSettingUpPage() {
   return (
@@ -87,37 +89,45 @@ function SettingUpContent({ initialState }: { initialState: ActiveOnboardingStat
   };
 
   return (
-    <div className="w-full max-w-[540px] flex flex-col items-center text-center">
-      <div className="inline-flex items-center gap-2 text-[13px] font-medium text-[#6B7280]">
+    <motion.div
+      variants={staggerContainer}
+      initial="hidden"
+      animate="visible"
+      className="w-full max-w-[540px] flex flex-col items-center text-center"
+    >
+      <motion.div variants={fadeUpItem} className="inline-flex items-center gap-2 text-[13px] font-medium text-[#6B7280]">
         <span className="inline-flex items-center gap-1" aria-hidden="true">
           <span className="h-1.5 w-1.5 rounded-full bg-[#5B3FF5] animate-pulse motion-reduce:animate-none" />
-          <span className="h-1.5 w-1.5 rounded-full bg-[#9A89F7] animate-pulse [animation-delay:150ms] motion-reduce:animate-none" />
-          <span className="h-1.5 w-1.5 rounded-full bg-[#CFC6FC] animate-pulse [animation-delay:300ms] motion-reduce:animate-none" />
+          <span className="h-1.5 w-1.5 rounded-full bg-[#9A89F7] animate-pulse [animation-delay:200ms] motion-reduce:animate-none" />
+          <span className="h-1.5 w-1.5 rounded-full bg-[#CFC6FC] animate-pulse [animation-delay:400ms] motion-reduce:animate-none" />
         </span>
         <span>Working on it</span>
-      </div>
+      </motion.div>
 
-      <h1 className="mt-4 text-[30px] sm:text-[32px] font-bold tracking-[-0.025em] text-[#111827] leading-tight">
+      <motion.h1
+        variants={fadeUpItem}
+        className="mt-4 text-[30px] sm:text-[32px] font-bold tracking-[-0.025em] text-[#111827] leading-tight"
+      >
         Getting things ready, {firstName}
-      </h1>
-      <p className="mt-2.5 text-[15px] text-[#6B7280]">
+      </motion.h1>
+      <motion.p variants={fadeUpItem} className="mt-2.5 text-[15px] text-[#6B7280]">
         We&apos;re setting up{" "}
         {workspaceName === "your" ? "your workspace" : `${workspaceName}'s workspace`} around{" "}
         {focusLabel}.
-      </p>
+      </motion.p>
 
-      <div className="mt-8 w-full flex justify-center text-left">
+      <motion.div variants={fadeUpItem} className="mt-8 w-full flex justify-center text-left">
         <ProvisioningStatusCard
           steps={steps}
           error={errorText}
           retrying={retryMutation.isPending}
           onRetry={errorText ? () => void handleRetry() : undefined}
         />
-      </div>
+      </motion.div>
 
-      <p className="mt-6 text-[13px] text-[#6B7280]">
+      <motion.p variants={fadeUpItem} className="mt-6 text-[13px] text-[#6B7280]">
         This usually takes under a minute.
-      </p>
-    </div>
+      </motion.p>
+    </motion.div>
   );
 }
