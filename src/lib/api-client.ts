@@ -1,5 +1,5 @@
 import { env } from "./env";
-import { isPublicAuthPath, markSignedOut } from "./auth-routes";
+import { isOnboardingPath, isPublicAuthPath, markSignedOut } from "./auth-routes";
 import { getAccessToken } from "./auth-token";
 
 export const API_BASE_URL = env.NEXT_PUBLIC_API_BASE_URL;
@@ -158,7 +158,7 @@ export function agentRequestErrors(error: unknown): string[] {
 export function redirectToLoginOn401(response: Response): void {
   if (response.status === 401 && typeof window !== "undefined") {
     const path = window.location.pathname;
-    if (!isPublicAuthPath(path)) {
+    if (!isPublicAuthPath(path) && !isOnboardingPath(path)) {
       markSignedOut(path + window.location.search);
       window.location.replace("/login");
     }
@@ -240,7 +240,13 @@ export interface PaginatedResult<T> {
   pagination: PaginationMeta;
 }
 
-async function rawRequest(endpoint: string, options: RequestInit): Promise<Response> {
+export interface ApiRequestOptions extends RequestInit {
+  /** Skip the global 401 → /login bounce (e.g., silent session probes). */
+  skipAuthRedirect?: boolean;
+}
+
+async function rawRequest(endpoint: string, options: ApiRequestOptions): Promise<Response> {
+  const { skipAuthRedirect = false, ...fetchOptions } = options;
   const url = `${API_BASE_URL}${endpoint}`;
 
   const accessToken = getAccessToken();
@@ -249,28 +255,30 @@ async function rawRequest(endpoint: string, options: RequestInit): Promise<Respo
     // Content-Type — fetch sets `multipart/form-data; boundary=...` itself,
     // and a stale `application/json` here would make the backend reject the
     // body outright.
-    ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+    ...(fetchOptions.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
     // Console-core migration Phase 7: sent alongside the cookie below,
     // unconditionally — ConsolePrincipalResolver reads only this header
     // once CONSOLE_AUTH_ENABLED is on backend-side, while TenantMiddleware
     // (today's default) still reads the cookie. Sending both works either
     // way, with no frontend/backend deploy-ordering requirement.
     ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-    ...options.headers,
+    ...fetchOptions.headers,
   };
 
   // Sessions ride an httpOnly cookie; include it on every API call.
-  const response = await fetch(url, { ...options, headers, credentials: "include" });
+  const response = await fetch(url, { ...fetchOptions, headers, credentials: "include" });
 
   if (!response.ok) {
-    redirectToLoginOn401(response);
+    if (!skipAuthRedirect) {
+      redirectToLoginOn401(response);
+    }
     await throwApiError(response);
   }
 
   return response;
 }
 
-export async function apiClient<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+export async function apiClient<T>(endpoint: string, options: ApiRequestOptions = {}): Promise<T> {
   const response = await rawRequest(endpoint, options);
 
   if (response.status === 204) {

@@ -1,4 +1,9 @@
-import { isPublicAuthPath, isPublicWidgetPath, sanitizeReturnTo } from "@/lib/auth-routes";
+import {
+  isOnboardingPath,
+  isPublicAuthPath,
+  isPublicWidgetPath,
+  sanitizeReturnTo,
+} from "@/lib/auth-routes";
 
 describe("auth routes", () => {
   it("treats only the auth pages as public", () => {
@@ -27,5 +32,14 @@ describe("auth routes", () => {
     expect(isPublicWidgetPath("/widget/chatx")).toBe(false);
     expect(isPublicWidgetPath("/widget")).toBe(false);
     expect(isPublicWidgetPath("/agents")).toBe(false);
+  });
+
+  it("matches only onboarding routes for the onboarding shell/proxy check", () => {
+    expect(isOnboardingPath("/onboarding")).toBe(true);
+    expect(isOnboardingPath("/onboarding/verify-email")).toBe(true);
+    expect(isOnboardingPath("/onboarding/focus")).toBe(true);
+    expect(isOnboardingPath("/onboardingx")).toBe(false);
+    expect(isOnboardingPath("/signup")).toBe(false);
+    expect(isOnboardingPath("/")).toBe(false);
   });
 });

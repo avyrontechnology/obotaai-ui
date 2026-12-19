@@ -30,6 +30,20 @@ export function isPublicWidgetPath(pathname: string): boolean {
   return pathname === WIDGET_PUBLIC_PATH || pathname.startsWith(`${WIDGET_PUBLIC_PATH}/`);
 }
 
+/**
+ * Onboarding flow routes (`/onboarding/verify-email`, `/focus`, `/referral`,
+ * `/setting-up`, `/ready`). These render chromeless and bypass the legacy
+ * `otoba_session` cookie gate in `proxy.ts` because onboarding authenticates
+ * via `console-core` Bearer JWTs (currently stored in `sessionStorage`).
+ * Keeping them separate from `isPublicAuthPath` avoids bouncing users away
+ * mid-onboarding if a cookie happens to be present.
+ */
+export const ONBOARDING_ROOT = "/onboarding";
+
+export function isOnboardingPath(pathname: string): boolean {
+  return pathname === ONBOARDING_ROOT || pathname.startsWith(`${ONBOARDING_ROOT}/`);
+}
+
 /** Where to land after signing in (set by the proxy / 401 bounce). */
 export const RETURN_TO_COOKIE = "otoba_return_to";
 /** Set right before a 401 bounce so the proxy drops the stale session

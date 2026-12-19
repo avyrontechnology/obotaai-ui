@@ -35,7 +35,10 @@ function captureLoginResult(raw: unknown): AuthMe {
  *  redirect or throw for it, unlike `apiClient`'s normal 401 handling. */
 export async function bootstrapSession(): Promise<AuthMe | null> {
   try {
-    const raw = await apiClient<unknown>("/auth/refresh", { method: "POST" });
+    const raw = await apiClient<unknown>("/auth/refresh", {
+      method: "POST",
+      skipAuthRedirect: true,
+    });
     return captureLoginResult(raw);
   } catch {
     return null;

@@ -251,3 +251,29 @@ describe("wsCloseReason", () => {
     expect(wsCloseReason(1006)).toBeNull();
   });
 });
+
+describe("apiClient 401 redirect guards", () => {
+  afterEach(() => {
+    window.history.pushState({}, "", "/");
+    document.cookie = "otoba_signed_out=; Path=/; Max-Age=0";
+    document.cookie = "otoba_return_to=; Path=/; Max-Age=0";
+  });
+
+  it("does not redirect or mark signed out on onboarding routes", async () => {
+    window.history.pushState({}, "", "/onboarding/verify-email");
+    mockFetch(401, { detail: "Unauthorized" }, "Unauthorized");
+
+    await expect(apiClient("/auth/refresh", { method: "POST" })).rejects.toBeInstanceOf(ApiError);
+    expect(document.cookie).not.toContain("otoba_signed_out=1");
+  });
+
+  it("does not redirect when skipAuthRedirect is true", async () => {
+    window.history.pushState({}, "", "/agents");
+    mockFetch(401, { detail: "Unauthorized" }, "Unauthorized");
+
+    await expect(
+      apiClient("/auth/refresh", { method: "POST", skipAuthRedirect: true })
+    ).rejects.toBeInstanceOf(ApiError);
+    expect(document.cookie).not.toContain("otoba_signed_out=1");
+  });
+});

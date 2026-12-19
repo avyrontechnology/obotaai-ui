@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   RETURN_TO_COOKIE,
   SIGNED_OUT_COOKIE,
+  isOnboardingPath,
   isPublicAuthPath,
   isPublicWidgetPath,
   sanitizeReturnTo,
@@ -52,11 +53,15 @@ export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (
     pathname.startsWith("/_next") ||
-    // Same-origin API proxy (next.config rewrites): auth is the engine's job.
+    // Same-origin API proxies (next.config rewrites): auth is the backend's job.
     pathname.startsWith("/api/") ||
+    pathname.startsWith("/console-service/") ||
     pathname.startsWith("/brand") ||
     pathname === "/favicon.ico" ||
     pathname.includes(".") ||
+    // Onboarding flow authenticates via console-core Bearer JWT (sessionStorage),
+    // not the legacy `otoba_session` cookie — never bounce in either direction.
+    isOnboardingPath(pathname) ||
     // Public embeddable widget page: no session gate either way (see
     // `isPublicWidgetPath`'s doc — it never bounces, authenticated or not).
     isPublicWidgetPath(pathname)

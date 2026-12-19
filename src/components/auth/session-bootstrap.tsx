@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { isOnboardingPath } from "@/lib/auth-routes";
 import { authKeys, bootstrapSession } from "@/services/auth";
 
 /**
@@ -19,6 +20,10 @@ export function SessionBootstrap() {
 
   useEffect(() => {
     if (ran.current) return;
+    if (typeof window !== "undefined" && isOnboardingPath(window.location.pathname)) {
+      ran.current = true;
+      return;
+    }
     ran.current = true;
     void bootstrapSession().then((me) => {
       if (me) queryClient.setQueryData(authKeys.session, me);

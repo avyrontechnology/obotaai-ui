@@ -3,6 +3,7 @@ import { z } from "zod";
 const FALLBACKS = {
   NEXT_PUBLIC_API_BASE_URL: "http://localhost:5001/api/v1",
   NEXT_PUBLIC_WS_BASE_URL: "ws://localhost:5001",
+  NEXT_PUBLIC_CONSOLE_API_BASE_URL: "http://localhost:8001/console-service/v1",
 } as const;
 
 // Production discipline: in prod builds a missing/invalid var fails loudly so
@@ -31,11 +32,18 @@ const apiBaseSchema = (fallback: string) =>
 const envSchema = z.object({
   NEXT_PUBLIC_API_BASE_URL: apiBaseSchema(FALLBACKS.NEXT_PUBLIC_API_BASE_URL),
   NEXT_PUBLIC_WS_BASE_URL: urlSchema(FALLBACKS.NEXT_PUBLIC_WS_BASE_URL),
+  // Optional in production until console-core onboarding is deployed everywhere:
+  // falls back to same-origin `/console-service/v1` in prod and localhost:8001 in dev.
+  NEXT_PUBLIC_CONSOLE_API_BASE_URL: z.preprocess(
+    trimmed,
+    apiBase.default(isProd ? "/console-service/v1" : FALLBACKS.NEXT_PUBLIC_CONSOLE_API_BASE_URL)
+  ),
 });
 
 const parsedEnv = envSchema.safeParse({
   NEXT_PUBLIC_API_BASE_URL: process.env.NEXT_PUBLIC_API_BASE_URL,
   NEXT_PUBLIC_WS_BASE_URL: process.env.NEXT_PUBLIC_WS_BASE_URL,
+  NEXT_PUBLIC_CONSOLE_API_BASE_URL: process.env.NEXT_PUBLIC_CONSOLE_API_BASE_URL,
 });
 
 if (!parsedEnv.success) {
