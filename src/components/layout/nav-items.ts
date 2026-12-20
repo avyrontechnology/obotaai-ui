@@ -5,6 +5,7 @@ import {
   Key,
   Layers,
   LayoutDashboard,
+  Megaphone,
   MessagesSquare,
   Phone,
   PhoneCall,
@@ -60,7 +61,8 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Operate",
     items: [
       { label: "Call History", href: "/calls", icon: PhoneCall, match: startsWith("/calls") },
-      { label: "Campaigns", href: "/batches", icon: Layers, match: startsWith("/batches") },
+      { label: "Batch Campaigns", href: "/batches", icon: Layers, match: startsWith("/batches") },
+      { label: "Campaigns", href: "/campaigns", icon: Megaphone, match: startsWith("/campaigns") },
       { label: "Lead Lists", href: "/lead-lists", icon: Users, match: startsWith("/lead-lists") },
     ],
   },

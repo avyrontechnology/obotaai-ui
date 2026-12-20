@@ -12,7 +12,7 @@ export function CommandDock() {
     { icon: LayoutDashboard, label: "Dashboard", href: "/" },
     { icon: Activity, label: "OboFleet", href: "/agents" },
     { icon: PhoneCall, label: "Call History", href: "/calls" },
-    { icon: Layers, label: "Campaigns", href: "/batches" },
+    { icon: Layers, label: "Batch Campaigns", href: "/batches" },
     { icon: MessagesSquare, label: "Playground", href: "/playground" },
     { icon: Database, label: "Knowledge Base", href: "/library" },
     { icon: Workflow, label: "Flows", href: "/flows" },

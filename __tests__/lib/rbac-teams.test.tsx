@@ -130,6 +130,7 @@ const PINNED_MIN_ROLE: Record<Action, Role> = {
   "calls.simulate": "member",
   "calls.live": "member",
   "batches.write": "member",
+  "campaigns.write": "member",
   "leadLists.write": "member",
   "library.import": "member",
   "graphs.write": "member",
