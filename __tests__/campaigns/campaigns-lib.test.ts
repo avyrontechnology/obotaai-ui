@@ -140,3 +140,16 @@ describe("uploadCsvInChunks", () => {
     await expect(uploadCsvInChunks(new Blob(["abc"]), t, { signal: controller.signal })).rejects.toThrow("cancelled");
   });
 });
+
+import { parsePhones } from "@/lib/campaign-phones";
+
+describe("parsePhones", () => {
+  it("keeps a spaced number whole and splits on newline, comma and semicolon", () => {
+    expect(parsePhones("98765 43210, +1 415 555 0123;\n 080-1234 5678\r\n\n")).toEqual([
+      "98765 43210",
+      "+1 415 555 0123",
+      "080-1234 5678",
+    ]);
+    expect(parsePhones("  \n ")).toEqual([]);
+  });
+});

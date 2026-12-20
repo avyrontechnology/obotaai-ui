@@ -10,7 +10,7 @@ import { ErrorState } from "@/components/common/error-state";
 import { PageHeader } from "@/components/common/page-header";
 import { SkeletonList } from "@/components/common/skeleton-list";
 import { ApiError } from "@/lib/api-client";
-import { useCan } from "@/lib/rbac";
+import { minRoleFor, useCan } from "@/lib/rbac";
 import { useCampaigns } from "@/services/platform/campaigns";
 
 export default function CampaignsPage() {
@@ -31,15 +31,15 @@ export default function CampaignsPage() {
             <Link href="/campaigns/dnc" className="h-11 px-4 rounded-2xl border border-border text-sm flex items-center gap-2">
               <ShieldOff className="w-4 h-4" /> Do-not-call list
             </Link>
-            {canWrite && (
-              <button
-                type="button"
-                onClick={() => setOpen(true)}
-                className="h-11 px-5 rounded-2xl bg-primary text-primary-foreground text-sm font-medium flex items-center gap-2"
-              >
-                <Plus className="w-4 h-4" /> New campaign
-              </button>
-            )}
+            <button
+              type="button"
+              disabled={!canWrite}
+              title={canWrite ? undefined : `Requires ${minRoleFor("campaigns.write")} role`}
+              onClick={() => setOpen(true)}
+              className="h-11 px-5 rounded-2xl bg-primary text-primary-foreground text-sm font-medium flex items-center gap-2 disabled:opacity-50"
+            >
+              <Plus className="w-4 h-4" /> New campaign
+            </button>
           </>
         }
       />

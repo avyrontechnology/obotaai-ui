@@ -15,6 +15,12 @@ import { legalActions, type CampaignAction } from "@/lib/schemas/campaigns";
 import { useCampaign, useCampaignAction, useCampaignReport } from "@/services/platform/campaigns";
 
 const ACTION_LABEL: Record<CampaignAction, string> = { start: "Start", pause: "Pause", resume: "Resume", stop: "Stop" };
+const ACTION_DONE: Record<CampaignAction, string> = {
+  start: "Campaign started",
+  pause: "Campaign paused",
+  resume: "Campaign resumed",
+  stop: "Campaign stopped",
+};
 const ACTION_ICON = { start: Play, pause: Pause, resume: Play, stop: Square } as const;
 type Tab = "overview" | "report" | "recipients";
 
@@ -35,7 +41,7 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
     if (action === "stop" && !window.confirm("Stop this campaign for good? It cannot be restarted.")) return;
     try {
       await act.mutateAsync({ id, action });
-      notify.success(`Campaign ${ACTION_LABEL[action].toLowerCase()} done`);
+      notify.success(ACTION_DONE[action]);
     } catch (e) {
       notify.error(`Could not ${action} the campaign`, e);
     }
@@ -100,8 +106,9 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
           </div>
           {campaign.eta && campaign.eta.dial_hours > 0 && (
             <p className="text-sm text-muted-foreground">
-              About {campaign.eta.dial_hours.toFixed(1)} calling hours left (roughly {campaign.eta.calendar_days} day
-              {campaign.eta.calendar_days === 1 ? "" : "s"}).
+              {campaign.eta.dial_hours < 1
+                ? "Less than an hour of calling left."
+                : `About ${Math.round(campaign.eta.dial_hours)} calling hours left (roughly ${campaign.eta.calendar_days} day${campaign.eta.calendar_days === 1 ? "" : "s"}).`}
             </p>
           )}
           {canWrite && <CampaignUploadCard campaignId={id} disabled={campaign.status === "completed" || campaign.status === "stopped"} />}

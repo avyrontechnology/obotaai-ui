@@ -5,6 +5,7 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { PageHeader } from "@/components/common/page-header";
 import { fieldStyles } from "@/lib/field-styles";
+import { parsePhones } from "@/lib/campaign-phones";
 import { notify } from "@/lib/notify";
 import { useCan } from "@/lib/rbac";
 import { useDncAdd, useDncList, useDncRemove } from "@/services/platform/campaigns";
@@ -16,7 +17,7 @@ export default function DncPage() {
   const add = useDncAdd();
   const remove = useDncRemove();
 
-  const phones = () => text.split(/[\s,;]+/).map((p) => p.trim()).filter(Boolean);
+  const phones = () => parsePhones(text);
 
   const submit = async () => {
     const list = phones();
@@ -45,25 +46,24 @@ export default function DncPage() {
         title="Do-not-call list"
         description="Numbers here are never dialed by any campaign in your workspace, even ones already running."
       />
-      {canWrite && (
-        <div className="space-y-3">
+      <div className="space-y-3">
           <textarea
             aria-label="Phone numbers"
             className={`${fieldStyles.field} h-28 py-3`}
             placeholder="One per line or comma separated, e.g. 98765 43210"
             value={text}
+            disabled={!canWrite}
             onChange={(e) => setText(e.target.value)}
           />
           <button
             type="button"
             onClick={submit}
-            disabled={add.isPending || phones().length === 0}
+            disabled={!canWrite || add.isPending || phones().length === 0}
             className="h-11 px-5 rounded-2xl bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50 flex items-center gap-2"
           >
             {add.isPending && <Loader2 className="w-4 h-4 animate-spin" />} Add to list
           </button>
-        </div>
-      )}
+      </div>
       {error ? (
         <p role="alert" className="text-sm text-red-600">Could not load the list.</p>
       ) : isLoading ? (
