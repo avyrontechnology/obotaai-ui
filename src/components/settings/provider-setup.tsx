@@ -9,6 +9,8 @@ import {
   useUpdateIntegration,
 } from "@/services/platform/integrations";
 import { usePhoneNumbers } from "@/services/platform/phone-numbers";
+import { useTalkoPartners } from "@/services/platform/talko-partners";
+import { TalkoConnectModal } from "@/components/settings/org-talko-partners";
 import {
   ConfigModal,
 } from "@/components/settings/org-integrations";
@@ -27,6 +29,8 @@ export function ProviderSetup() {
   const { data: numbers } = usePhoneNumbers();
   const createIntegration = useCreateIntegration();
   const updateIntegration = useUpdateIntegration();
+  const { data: talkoPartners } = useTalkoPartners();
+  const [talkoOpen, setTalkoOpen] = useState(false);
   const [configuring, setConfiguring] = useState<IntegrationKind | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -68,9 +72,14 @@ export function ProviderSetup() {
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 min-w-0">
           {TELEPHONY_KINDS.map((kind) => {
             const entry = byKind.get(kind);
-            const connected = !!entry;
-            const enabled = entry?.enabled ?? false;
-            const count = numbersByProvider.get(kind) ?? 0;
+            // Talko links with just an API key (numbers are fetched for the partner), not the generic field form.
+            const isTalko = kind === "talko";
+            const talkoLinked = (talkoPartners ?? []).length > 0;
+            const connected = isTalko ? talkoLinked || !!entry : !!entry;
+            const enabled = isTalko ? talkoLinked || (entry?.enabled ?? false) : (entry?.enabled ?? false);
+            const count = isTalko
+              ? (talkoPartners ?? []).reduce((sum, partner) => sum + partner.dids.length, 0)
+              : (numbersByProvider.get(kind) ?? 0);
             return (
               <div
                 key={kind}
@@ -117,12 +126,15 @@ export function ProviderSetup() {
                   <button
                     onClick={() => {
                       setError(null);
-                      setConfiguring(kind);
+                      if (isTalko) setTalkoOpen(true);
+                      else setConfiguring(kind);
                     }}
                     className="flex-1 min-w-0 h-9 rounded-xl border border-border text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember-400/50 motion-reduce:transition-none"
                   >
                     {!connected && <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
-                    <span className="truncate">{connected ? "Configure" : `Connect ${KIND_FIELDS[kind].label}`}</span>
+                    <span className="truncate">
+                      {isTalko ? (talkoLinked ? "Add another account" : "Connect Talko") : connected ? "Configure" : `Connect ${KIND_FIELDS[kind].label}`}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -132,6 +144,8 @@ export function ProviderSetup() {
       )}
 
       {error && <p className="text-xs text-destructive truncate mt-3" title={error}>{error}</p>}
+
+      {talkoOpen && <TalkoConnectModal onClose={() => setTalkoOpen(false)} />}
 
       {configuring && (
         <ConfigModal

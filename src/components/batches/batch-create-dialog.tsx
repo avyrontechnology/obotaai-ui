@@ -219,7 +219,7 @@ export function BatchCreateDialog({
                       className={fieldStyles.field}
                     >
                       <option value="simulated">Simulated (no real calls)</option>
-                      <option value="talko">Talko trunk — real Tata Tele calls</option>
+                      <option value="talko">Talko — real calls</option>
                     </select>
                   </label>
                   {provider === "talko" && (

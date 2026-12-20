@@ -375,12 +375,12 @@ export function OrgIntegrations({
     [integrations]
   );
   const visibleKinds = useMemo(() => kinds.filter((k) => KINDS.includes(k)), [kinds]);
-  const missing = visibleKinds.filter((kind) => !configuredKinds.has(kind));
+  // Talko links through the Talko section (API key only), never the generic field form.
+  const missing = visibleKinds.filter((kind) => kind !== "talko" && !configuredKinds.has(kind));
   const visibleIntegrations = useMemo(
     () => (integrations ?? []).filter((item) => visibleKinds.includes(item.kind)),
     [integrations, visibleKinds]
   );
-  const showTalkoNote = visibleKinds.includes("talko");
 
   return (
     <div className="space-y-6 min-w-0">
@@ -416,14 +416,6 @@ export function OrgIntegrations({
         )}
       </section>
 
-      {showTalkoNote && (
-        <p className="text-[11px] text-muted-foreground rounded-2xl border border-border bg-muted/40 px-4 py-3">
-          Talko note: the generic Talko trunk form below is legacy. For real dialing with auto-fetched
-          DIDs, use the <span className="font-medium text-foreground">Talko partners</span> section
-          (Telephony tab). New setups should prefer partners.
-        </p>
-      )}
-
       <section className="rounded-3xl border border-border bg-card p-5 md:p-6 min-w-0">
         <SectionHeader
           title="Add integration"
@@ -456,7 +448,7 @@ export function OrgIntegrations({
         ) : (
           <div className="space-y-6 min-w-0">
             {ADD_GROUPS.map((group) => {
-              const inScope = group.kinds.filter((kind) => visibleKinds.includes(kind));
+              const inScope = group.kinds.filter((kind) => visibleKinds.includes(kind) && kind !== "talko");
               const available = inScope.filter((kind) => !configuredKinds.has(kind));
               const connected = inScope.length - available.length;
               if (inScope.length === 0 || available.length === 0) return null;

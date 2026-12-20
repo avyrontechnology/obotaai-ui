@@ -43,7 +43,7 @@ function DidChips({ dids, defaultDid }: { dids: string[]; defaultDid?: string | 
   );
 }
 
-function ConnectModal({ onClose }: { onClose: () => void }) {
+export function TalkoConnectModal({ onClose }: { onClose: () => void }) {
   const preview = usePreviewTalkoPartner();
   const connect = useConnectTalkoPartner();
   const [apiKey, setApiKey] = useState("");
@@ -84,19 +84,19 @@ function ConnectModal({ onClose }: { onClose: () => void }) {
     <Modal
       open
       onClose={onClose}
-      label="Connect Talko partner"
-      title={<h4 className="font-semibold text-foreground">Connect Talko partner</h4>}
+      label="Connect Talko"
+      title={<h4 className="font-semibold text-foreground">Connect Talko</h4>}
       className="max-w-md space-y-3"
     >
       <label className="flex flex-col gap-1.5 min-w-0">
-        <span className="text-xs font-medium text-foreground">Talko partner API key</span>
+        <span className="text-xs font-medium text-foreground">Your Talko API key</span>
         <input
           value={apiKey}
           onChange={(event) => setApiKey(event.target.value)}
           type="password"
           placeholder="tkp_live_…"
-          aria-label="Talko partner API key"
-          autoComplete="off"
+          aria-label="Talko API key"
+          autoComplete="new-password"
           className={cn(fieldStyles.fieldSm, "font-mono text-xs")}
         />
       </label>
@@ -106,7 +106,7 @@ function ConnectModal({ onClose }: { onClose: () => void }) {
         className="w-full h-11 rounded-2xl border border-border text-sm font-semibold hover:bg-muted/50 disabled:opacity-50 transition-colors flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember-400/50 motion-reduce:transition-none"
       >
         {preview.isPending && <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
-        Fetch DIDs
+        Check key and find my numbers
       </button>
 
       {result && (
@@ -120,7 +120,7 @@ function ConnectModal({ onClose }: { onClose: () => void }) {
             ) : (
               " — but no DIDs came back"
             )}
-            . {result.dids.length > 0 && "Pick nothing — all DIDs attach on connect."}
+            . {result.dids.length > 0 && "All your numbers will be linked automatically."}
           </p>
           <DidChips dids={result.dids} defaultDid={result.dids[0] ?? null} />
           {result.partner_id === null && (
@@ -172,7 +172,7 @@ function ConnectModal({ onClose }: { onClose: () => void }) {
         Connect{result && result.dids.length > 0 ? ` · ${result.dids.length} DID${result.dids.length === 1 ? "" : "s"}` : ""}
       </button>
       <p className="text-[11px] text-muted-foreground">
-        The key is stored for dialing and never shown again. DIDs refresh anytime from the card.
+        Paste the API key from your Talko account. We find your numbers for you. The key is stored securely and never shown again.
       </p>
     </Modal>
   );
@@ -369,7 +369,7 @@ export function OrgTalkoPartners() {
         </div>
       )}
 
-      {connecting && <ConnectModal onClose={() => setConnecting(false)} />}
+      {connecting && <TalkoConnectModal onClose={() => setConnecting(false)} />}
     </section>
   );
 }
