@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, Megaphone, Play, Plus, ShieldOff } from "lucide-react";
+import { AlertTriangle, Archive, ArchiveRestore, CheckCircle2, Megaphone, Play, Plus, ShieldOff } from "lucide-react";
 import Link from "next/link";
 import { CampaignCreateDialog } from "@/components/campaigns/campaign-create-dialog";
 import { CampaignStatusBadge } from "@/components/campaigns/campaign-status-badge";
@@ -15,10 +15,13 @@ import { ApiError } from "@/lib/api-client";
 import { minRoleFor, useCan } from "@/lib/rbac";
 import type { CampaignStatus } from "@/lib/schemas/campaigns";
 import { cn } from "@/lib/utils";
-import { useCampaigns } from "@/services/platform/campaigns";
+import { notify } from "@/lib/notify";
+import { useArchiveCampaign, useCampaigns } from "@/services/platform/campaigns";
 
-type StatusFilter = "all" | CampaignStatus;
-const STATUS_OPTIONS: StatusFilter[] = ["all", "draft", "scheduled", "running", "paused", "completed", "stopped"];
+type StatusFilter = "all" | CampaignStatus | "archived";
+const STATUS_OPTIONS: StatusFilter[] = ["all", "draft", "scheduled", "running", "paused", "completed", "stopped", "archived"];
+// Only these may be archived, matching the engine rule.
+const ARCHIVABLE: CampaignStatus[] = ["draft", "completed", "stopped"];
 
 export default function CampaignsPage() {
   const canWrite = useCan("campaigns.write");
@@ -26,11 +29,21 @@ export default function CampaignsPage() {
   const { data, isLoading, error, refetch } = useCampaigns();
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const archive = useArchiveCampaign();
+  const toggleArchive = async (id: string, archived: boolean) => {
+    try {
+      await archive.mutateAsync({ id, archived });
+      notify.success(archived ? "Campaign archived" : "Campaign restored");
+    } catch (e) {
+      notify.error(archived ? "Could not archive the campaign" : "Could not restore the campaign", e);
+    }
+  };
 
   // The list endpoint has no status/search parameter, so summary and filters work on the loaded rows.
   const summary = useMemo(() => {
     const out = { total: 0, running: 0, scheduled: 0, paused: 0, completed: 0, recipients: 0, answered: 0, failed: 0, queued: 0 };
     for (const c of data ?? []) {
+      if (c.archived) continue; // archived campaigns are tucked away, not counted
       out.total += 1;
       if (c.status === "running") out.running += 1;
       if (c.status === "scheduled") out.scheduled += 1;
@@ -47,7 +60,12 @@ export default function CampaignsPage() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return (data ?? []).filter((c) => {
-      if (statusFilter !== "all" && c.status !== statusFilter) return false;
+      if (statusFilter === "archived") {
+        if (!c.archived) return false;
+      } else {
+        if (c.archived) return false;
+        if (statusFilter !== "all" && c.status !== statusFilter) return false;
+      }
       return !q || c.name.toLowerCase().includes(q) || c.purpose.toLowerCase().includes(q);
     });
   }, [data, query, statusFilter]);
@@ -132,7 +150,7 @@ export default function CampaignsPage() {
             </button>
           ))}
           <span className="ml-auto text-xs font-mono text-muted-foreground tabular-nums" aria-live="polite">
-            {filtered.length} of {summary.total} shown
+            {filtered.length} of {statusFilter === "archived" ? (data ?? []).filter((c) => c.archived).length : summary.total} shown
           </span>
         </div>
       )}
@@ -157,10 +175,10 @@ export default function CampaignsPage() {
             const total = Object.values(campaign.counts).reduce((a, b) => a + b, 0);
             const done = (campaign.counts.answered ?? 0) + (campaign.counts.failed ?? 0) + (campaign.counts.exhausted ?? 0);
             return (
-              <li key={campaign.campaign_id}>
+              <li key={campaign.campaign_id} className="flex items-center gap-2">
                 <Link
                   href={`/campaigns/${campaign.campaign_id}`}
-                  className="flex items-center justify-between gap-4 rounded-3xl border border-border bg-card p-5 hover:bg-accent/40"
+                  className="flex flex-1 min-w-0 items-center justify-between gap-4 rounded-3xl border border-border bg-card p-5 hover:bg-accent/40"
                 >
                   <div className="min-w-0">
                     <div className="font-semibold truncate">{campaign.name}</div>
@@ -170,6 +188,18 @@ export default function CampaignsPage() {
                   </div>
                   <CampaignStatusBadge status={campaign.status} />
                 </Link>
+                {canWrite && (campaign.archived || ARCHIVABLE.includes(campaign.status)) && (
+                  <button
+                    type="button"
+                    disabled={archive.isPending}
+                    onClick={() => toggleArchive(campaign.campaign_id, !campaign.archived)}
+                    aria-label={`${campaign.archived ? "Restore" : "Archive"} ${campaign.name}`}
+                    title={campaign.archived ? "Restore to the main list" : "Archive (hide from the main list)"}
+                    className="h-11 w-11 shrink-0 rounded-2xl border border-border text-muted-foreground hover:text-foreground hover:bg-accent flex items-center justify-center disabled:opacity-50"
+                  >
+                    {campaign.archived ? <ArchiveRestore className="w-4 h-4" /> : <Archive className="w-4 h-4" />}
+                  </button>
+                )}
               </li>
             );
           })}

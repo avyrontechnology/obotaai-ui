@@ -120,6 +120,19 @@ export function useRetryFailedCampaign() {
   });
 }
 
+/** Hide (or restore) a draft, completed or stopped campaign; nothing is deleted. */
+export function useArchiveCampaign() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, archived }: { id: string; archived: boolean }): Promise<Campaign> =>
+      campaignSchema.parse(await apiClient<unknown>(`${BASE}/${id}/${archived ? "archive" : "unarchive"}`, { method: "POST" })),
+    onSuccess: (campaign) => {
+      queryClient.setQueryData(campaignKeys.detail(campaign.campaign_id), campaign);
+      void queryClient.invalidateQueries({ queryKey: campaignKeys.all });
+    },
+  });
+}
+
 /** Delete a draft, completed or stopped campaign (soft delete; history is kept server-side). */
 export function useDeleteCampaign() {
   const queryClient = useQueryClient();

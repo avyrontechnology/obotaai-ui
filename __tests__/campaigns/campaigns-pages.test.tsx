@@ -9,6 +9,7 @@ jest.mock("@/services/platform/campaigns", () => ({
   useCampaigns: () => useCampaigns(),
   useCreateCampaign: () => ({ mutateAsync: jest.fn(), isPending: false }),
   useImportLeadLists: () => ({ mutateAsync: jest.fn(), isPending: false }),
+  useArchiveCampaign: () => ({ mutateAsync: jest.fn(), isPending: false }),
 }));
 jest.mock("@/services/api", () => ({ useAgents: () => ({ data: [] }) }));
 jest.mock("@/services/platform/lead-lists", () => ({ useLeadLists: () => ({ data: [] }) }));
