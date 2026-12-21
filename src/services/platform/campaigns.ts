@@ -110,6 +110,31 @@ export function useCampaignAction() {
   });
 }
 
+/** Copy a finished campaign's failed recipients into a NEW draft campaign (the source is untouched). */
+export function useRetryFailedCampaign() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string): Promise<Campaign> =>
+      campaignSchema.parse(await apiClient<unknown>(`${BASE}/${id}/retry-failed`, { method: "POST" })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: campaignKeys.all }),
+  });
+}
+
+/** Delete a draft, completed or stopped campaign (soft delete; history is kept server-side). */
+export function useDeleteCampaign() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await apiClient<unknown>(`${BASE}/${id}`, { method: "DELETE" });
+      return id;
+    },
+    onSuccess: (id) => {
+      queryClient.removeQueries({ queryKey: campaignKeys.detail(id) });
+      void queryClient.invalidateQueries({ queryKey: campaignKeys.all });
+    },
+  });
+}
+
 /** Copy saved lead lists into a campaign's recipients (same rules as a CSV row). */
 export function useImportLeadLists() {
   const queryClient = useQueryClient();
