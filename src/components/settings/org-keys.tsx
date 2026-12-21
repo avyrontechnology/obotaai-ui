@@ -18,7 +18,6 @@ import {
 } from "lucide-react";
 import { timeAgo } from "@/lib/format";
 import { useApiKeys, useCreateApiKey, useDeleteApiKey } from "@/services/platform/api-keys";
-import { API_SCOPES } from "@/lib/schemas/platform";
 import { minRoleFor, useCan } from "@/lib/rbac";
 import { fieldStyles } from "@/lib/field-styles";
 import { cn } from "@/lib/utils";
@@ -122,7 +121,6 @@ function CreateKeySection() {
   const createKey = useCreateApiKey();
 
   const [name, setName] = useState("");
-  const [scopes, setScopes] = useState<string[]>(["agents:read", "agents:write"]);
   const [expiry, setExpiry] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [freshSecret, setFreshSecret] = useState<{ name: string; key: string } | null>(null);
@@ -130,9 +128,6 @@ function CreateKeySection() {
   const [error, setError] = useState<string | null>(null);
 
   if (!canManage) return null;
-
-  const toggleScope = (scope: string) =>
-    setScopes((prev) => (prev.includes(scope) ? prev.filter((s) => s !== scope) : [...prev, scope]));
 
   const handleCreate = async () => {
     setError(null);
@@ -143,13 +138,12 @@ function CreateKeySection() {
     try {
       const created = await createKey.mutateAsync({
         name: name.trim(),
-        scopes,
+        scopes: [], // empty = full access on both products (the engine asks the console for it)
         expires_in_days: expiry ? Number(expiry) : undefined,
       });
       // Security: secret is shown ONLY here at creation time — never refetched.
       setFreshSecret({ name: created.name, key: created.key });
       setName("");
-      setScopes(["agents:read", "agents:write"]);
       setExpiry("");
       setShowForm(false);
     } catch {
@@ -257,29 +251,9 @@ function CreateKeySection() {
                 ))}
               </select>
             </div>
-            <div className="min-w-0">
-              <p className="text-[11px] font-mono uppercase tracking-widest text-muted-foreground mb-2">
-                Scopes · <span className="tabular-nums">{scopes.length} of {API_SCOPES.length} selected</span>
-              </p>
-              <div className="flex flex-wrap gap-1.5 min-w-0">
-                {API_SCOPES.map((scope) => (
-                  <button
-                    key={scope}
-                    onClick={() => toggleScope(scope)}
-                    aria-pressed={scopes.includes(scope)}
-                    title={scope}
-                    className={cn(
-                      "px-2.5 py-1 rounded-full text-xs font-mono border transition-colors truncate max-w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember-400/50 motion-reduce:transition-none",
-                      scopes.includes(scope)
-                        ? "border-primary/40 bg-primary/10 text-foreground"
-                        : "border-border text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    {scope}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <p className="text-xs text-muted-foreground min-w-0">
+              Full access to OtobaAI and Talko. Keys are created and checked by the console, so one key works on both.
+            </p>
             {error && (
               <p className="flex items-center gap-2 text-xs text-destructive min-w-0">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />{" "}
