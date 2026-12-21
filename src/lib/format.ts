@@ -1,6 +1,17 @@
 /** Compact relative time, e.g. "5m ago". Pure functions, tested. */
+/**
+ * The engine stores UTC but timestamps read back from its database can arrive without a
+ * timezone ("2026-12-21T09:10:17"). Browsers read those as LOCAL time, so a fresh item
+ * looked hours old. A string with a time but no zone designator is therefore UTC.
+ */
+export function parseApiTimestamp(iso: string): number {
+  const hasTime = /T\d{2}:\d{2}/.test(iso);
+  const hasZone = /(Z|[+-]\d{2}:?\d{2})$/i.test(iso);
+  return new Date(hasTime && !hasZone ? `${iso}Z` : iso).getTime();
+}
+
 export function timeAgo(iso: string, nowMs = Date.now()): string {
-  const parsed = new Date(iso).getTime();
+  const parsed = parseApiTimestamp(iso);
   if (!Number.isFinite(parsed)) return "—";
   const seconds = Math.max(0, Math.floor((nowMs - parsed) / 1000));
   if (seconds < 10) return "just now";

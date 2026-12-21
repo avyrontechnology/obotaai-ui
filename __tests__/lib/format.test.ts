@@ -32,3 +32,15 @@ describe("format utils", () => {
     expect(displayCallerNumber("unknown", "Unknown caller")).toBe("Unknown caller");
   });
 });
+
+describe("timeAgo with timezone-less engine timestamps", () => {
+  const now = Date.parse("2026-12-21T09:10:00Z");
+  it("reads a zone-less timestamp as UTC, not local time", () => {
+    expect(timeAgo("2026-12-21T09:05:00", now)).toBe("5m ago");
+    expect(timeAgo("2026-12-21T09:05:00.000000", now)).toBe("5m ago");
+  });
+  it("leaves zoned timestamps alone", () => {
+    expect(timeAgo("2026-12-21T09:05:00Z", now)).toBe("5m ago");
+    expect(timeAgo("2026-12-21T14:35:00+05:30", now)).toBe("5m ago");
+  });
+});
