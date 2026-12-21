@@ -1,8 +1,9 @@
 "use client";
 
 import { use, useState } from "react";
-import { ArrowLeft, Loader2, Pause, Play, Square } from "lucide-react";
+import { ArrowLeft, Loader2, Pause, Play, RotateCcw, Square, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { CampaignReportPanel } from "@/components/campaigns/campaign-report-panel";
 import { CampaignStatusBadge } from "@/components/campaigns/campaign-status-badge";
 import { CampaignUploadCard } from "@/components/campaigns/campaign-upload-card";
@@ -12,7 +13,13 @@ import { PageHeader } from "@/components/common/page-header";
 import { notify } from "@/lib/notify";
 import { useCan } from "@/lib/rbac";
 import { legalActions, type CampaignAction } from "@/lib/schemas/campaigns";
-import { useCampaign, useCampaignAction, useCampaignReport } from "@/services/platform/campaigns";
+import {
+  useCampaign,
+  useCampaignAction,
+  useCampaignReport,
+  useDeleteCampaign,
+  useRetryFailedCampaign,
+} from "@/services/platform/campaigns";
 
 const ACTION_LABEL: Record<CampaignAction, string> = { start: "Start", pause: "Pause", resume: "Resume", stop: "Stop" };
 const ACTION_DONE: Record<CampaignAction, string> = {
@@ -32,6 +39,9 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
   const { data: campaign, isLoading, error, refetch } = useCampaign(id, 5000);
   const report = useCampaignReport(id, tab === "report");
   const act = useCampaignAction();
+  const retry = useRetryFailedCampaign();
+  const remove = useDeleteCampaign();
+  const router = useRouter();
 
   if (isLoading) return <p className="p-8 text-sm text-muted-foreground">Loading…</p>;
   if (error || !campaign) return <ErrorState message="This campaign was not found." onRetry={() => refetch()} />;
@@ -44,6 +54,29 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
       notify.success(ACTION_DONE[action]);
     } catch (e) {
       notify.error(`Could not ${action} the campaign`, e);
+    }
+  };
+
+  const finished = campaign.status === "completed" || campaign.status === "stopped";
+  const failedCount = (campaign.counts.failed ?? 0) + (campaign.counts.exhausted ?? 0);
+  const canDelete = finished || campaign.status === "draft";
+  const retryFailed = async () => {
+    try {
+      const fresh = await retry.mutateAsync(id);
+      notify.success("Retry campaign created — review it and start it");
+      router.push(`/campaigns/${fresh.campaign_id}`);
+    } catch (e) {
+      notify.error("Could not create the retry campaign", e);
+    }
+  };
+  const deleteIt = async () => {
+    if (!window.confirm("Delete this campaign? It will disappear from your list.")) return;
+    try {
+      await remove.mutateAsync(id);
+      notify.success("Campaign deleted");
+      router.push("/campaigns");
+    } catch (e) {
+      notify.error("Could not delete the campaign", e);
     }
   };
 
@@ -60,8 +93,31 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
         }
         description={`${total.toLocaleString()} recipients · up to ${campaign.max_attempts} attempts each · ${campaign.max_concurrency} calls at once`}
         actions={
-          canWrite
-            ? legalActions(campaign.status).map((action) => {
+          canWrite ? (
+            <>
+              {finished && failedCount > 0 && (
+                <button
+                  type="button"
+                  disabled={retry.isPending}
+                  onClick={retryFailed}
+                  className="h-11 px-5 rounded-2xl border border-border text-sm flex items-center gap-2 disabled:opacity-50"
+                >
+                  {retry.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />}
+                  Retry failed ({failedCount.toLocaleString()})
+                </button>
+              )}
+              {canDelete && (
+                <button
+                  type="button"
+                  disabled={remove.isPending}
+                  onClick={deleteIt}
+                  className="h-11 px-5 rounded-2xl border border-border text-sm text-destructive flex items-center gap-2 disabled:opacity-50"
+                >
+                  {remove.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+                  Delete
+                </button>
+              )}
+              {legalActions(campaign.status).map((action) => {
                 const Icon = ACTION_ICON[action];
                 return (
                   <button
@@ -75,8 +131,9 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
                     {ACTION_LABEL[action]}
                   </button>
                 );
-              })
-            : null
+              })}
+            </>
+          ) : null
         }
       />
       <div role="tablist" className="flex gap-2 border-b border-border">
