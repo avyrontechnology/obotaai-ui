@@ -50,6 +50,7 @@ export const campaignSchema = z.object({
   window_start: z.string().nullable().default(null),
   window_end: z.string().nullable().default(null),
   created_at: z.string(),
+  archived: z.boolean().default(false),
   counts: z.record(z.string(), z.number()).default({}),
   eta: z.object({ dial_hours: z.number(), calendar_days: z.number() }).nullable().default(null),
 });
