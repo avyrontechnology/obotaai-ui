@@ -1,22 +1,56 @@
 "use client";
 
-import { useState } from "react";
-import { Megaphone, Plus, ShieldOff } from "lucide-react";
+import { useMemo, useState } from "react";
+import { AlertTriangle, CheckCircle2, Megaphone, Play, Plus, ShieldOff } from "lucide-react";
 import Link from "next/link";
 import { CampaignCreateDialog } from "@/components/campaigns/campaign-create-dialog";
 import { CampaignStatusBadge } from "@/components/campaigns/campaign-status-badge";
 import { EmptyState } from "@/components/common/empty-state";
 import { ErrorState } from "@/components/common/error-state";
 import { PageHeader } from "@/components/common/page-header";
+import { SearchInput } from "@/components/common/search-input";
 import { SkeletonList } from "@/components/common/skeleton-list";
+import { SettingsStatCard, SettingsStatsGrid } from "@/components/settings/settings-stats";
 import { ApiError } from "@/lib/api-client";
 import { minRoleFor, useCan } from "@/lib/rbac";
+import type { CampaignStatus } from "@/lib/schemas/campaigns";
+import { cn } from "@/lib/utils";
 import { useCampaigns } from "@/services/platform/campaigns";
+
+type StatusFilter = "all" | CampaignStatus;
+const STATUS_OPTIONS: StatusFilter[] = ["all", "draft", "scheduled", "running", "paused", "completed", "stopped"];
 
 export default function CampaignsPage() {
   const canWrite = useCan("campaigns.write");
   const [open, setOpen] = useState(false);
   const { data, isLoading, error, refetch } = useCampaigns();
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+
+  // The list endpoint has no status/search parameter, so summary and filters work on the loaded rows.
+  const summary = useMemo(() => {
+    const out = { total: 0, running: 0, scheduled: 0, paused: 0, completed: 0, recipients: 0, answered: 0, failed: 0, queued: 0 };
+    for (const c of data ?? []) {
+      out.total += 1;
+      if (c.status === "running") out.running += 1;
+      if (c.status === "scheduled") out.scheduled += 1;
+      if (c.status === "paused") out.paused += 1;
+      if (c.status === "completed") out.completed += 1;
+      out.recipients += Object.values(c.counts).reduce((a, b) => a + b, 0);
+      out.answered += c.counts.answered ?? 0;
+      out.failed += (c.counts.failed ?? 0) + (c.counts.exhausted ?? 0);
+      out.queued += (c.counts.pending ?? 0) + (c.counts.retry_wait ?? 0);
+    }
+    return out;
+  }, [data]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (data ?? []).filter((c) => {
+      if (statusFilter !== "all" && c.status !== statusFilter) return false;
+      return !q || c.name.toLowerCase().includes(q) || c.purpose.toLowerCase().includes(q);
+    });
+  }, [data, query, statusFilter]);
 
   // The backend answers 404 for workspaces the feature is not enabled for (same as an unknown id).
   const notEnabled = error instanceof ApiError && error.status === 404;
@@ -28,6 +62,7 @@ export default function CampaignsPage() {
         description="Call a list of people with an agent. Retries, calling hours and do-not-call are handled for you."
         actions={
           <>
+            <SearchInput value={query} onChange={setQuery} placeholder="Search campaigns..." label="Search campaigns" />
             <Link href="/campaigns/dnc" className="h-11 px-4 rounded-2xl border border-border text-sm flex items-center gap-2">
               <ShieldOff className="w-4 h-4" /> Do-not-call list
             </Link>
@@ -43,6 +78,65 @@ export default function CampaignsPage() {
           </>
         }
       />
+      <SettingsStatsGrid label="Campaign summary">
+        <SettingsStatCard
+          title="Total campaigns"
+          icon={Megaphone}
+          value={isLoading ? "—" : String(summary.total)}
+          caption={isLoading ? "—" : `${summary.recipients.toLocaleString()} recipients total`}
+          loading={isLoading}
+          delay={0}
+        />
+        <SettingsStatCard
+          title="Running"
+          icon={Play}
+          value={isLoading ? "—" : String(summary.running)}
+          caption={isLoading ? "—" : `${summary.scheduled} scheduled · ${summary.paused} paused`}
+          loading={isLoading}
+          delay={0.05}
+        />
+        <SettingsStatCard
+          title="Completed"
+          icon={CheckCircle2}
+          value={isLoading ? "—" : String(summary.completed)}
+          caption={isLoading ? "—" : `${summary.answered.toLocaleString()} calls answered`}
+          loading={isLoading}
+          delay={0.1}
+        />
+        <SettingsStatCard
+          title="Failed calls"
+          icon={AlertTriangle}
+          value={isLoading ? "—" : String(summary.failed)}
+          caption={isLoading ? "—" : `${summary.queued.toLocaleString()} queued`}
+          loading={isLoading}
+          delay={0.15}
+        />
+      </SettingsStatsGrid>
+
+      {!isLoading && !error && (data ?? []).length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 mb-6">
+          {STATUS_OPTIONS.map((option) => (
+            <button
+              key={option}
+              type="button"
+              onClick={() => setStatusFilter(option)}
+              aria-pressed={statusFilter === option}
+              className={cn(
+                "px-4 h-9 rounded-full text-xs font-mono border transition-colors duration-200 capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember-400/50 motion-reduce:transition-none",
+                statusFilter === option
+                  ? "border-primary/40 bg-primary/10 text-foreground"
+                  : "border-border text-muted-foreground hover:text-foreground hover:bg-muted/50"
+              )}
+            >
+              {option}
+            </button>
+          ))}
+          <span className="ml-auto text-xs font-mono text-muted-foreground tabular-nums" aria-live="polite">
+            {filtered.length} of {summary.total} shown
+          </span>
+        </div>
+      )}
+
       {isLoading ? (
         <SkeletonList />
       ) : notEnabled ? (
@@ -55,9 +149,11 @@ export default function CampaignsPage() {
         <ErrorState message="Could not load campaigns." onRetry={() => refetch()} />
       ) : (data ?? []).length === 0 ? (
         <EmptyState icon={Megaphone} title="No campaigns yet" description="Create one, upload a CSV, and start it." />
+      ) : filtered.length === 0 ? (
+        <EmptyState icon={Megaphone} title="No matching campaigns" description="Try a different status or search." />
       ) : (
         <ul className="space-y-3">
-          {(data ?? []).map((campaign) => {
+          {filtered.map((campaign) => {
             const total = Object.values(campaign.counts).reduce((a, b) => a + b, 0);
             const done = (campaign.counts.answered ?? 0) + (campaign.counts.failed ?? 0) + (campaign.counts.exhausted ?? 0);
             return (
