@@ -67,7 +67,7 @@ function VerifyEmailContent() {
     setMissingPendingSignup(false);
     try {
       await verify.mutateAsync({ work_email: pending.email, otp: code });
-      router.push("/onboarding/focus");
+      router.push("/onboarding/about-you");
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) {
         setMissingPendingSignup(true);

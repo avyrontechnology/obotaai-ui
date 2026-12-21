@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 
 export default function OnboardingReferralPage() {
   return (
-    <OnboardingShell step={2}>
+    <OnboardingShell step={3}>
       <OnboardingGuard expectedStep="referral">
         {(state) => <ReferralForm initialState={state} />}
       </OnboardingGuard>

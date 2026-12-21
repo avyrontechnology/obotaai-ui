@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 
 export default function OnboardingFocusPage() {
   return (
-    <OnboardingShell step={1}>
+    <OnboardingShell step={2}>
       <OnboardingGuard expectedStep="focus">
         {(state) => <FocusForm initialState={state} />}
       </OnboardingGuard>

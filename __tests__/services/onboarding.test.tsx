@@ -29,17 +29,18 @@ describe("onboarding services", () => {
     jest.restoreAllMocks();
   });
 
-  it("useOnboardingSignup sends terms_accepted and persists pending email", async () => {
+  it("useOnboardingSignup sends name, workspace_name, email, password to /do_signup and persists pending email", async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
-      status: 201,
+      status: 200,
       json: async () => ({
         status: "success",
-        message: "Verification code sent.",
+        message: "Request successful",
         data: {
           email: "sam@acme.com",
-          otp_expires_in_seconds: 300,
-          resend_cooldown_seconds: 30,
+          workspace_name: "Acme Corp",
+          otp_expires_in_seconds: 900,
+          resend_cooldown_seconds: 60,
           current_step: "verify_email",
         },
       }),
@@ -47,15 +48,21 @@ describe("onboarding services", () => {
 
     const { result } = renderHook(() => useOnboardingSignup(), { wrapper: createWrapper() });
     await act(async () => {
-      await result.current.mutateAsync({ first_name: "Sam", work_email: "sam@acme.com" });
+      await result.current.mutateAsync({
+        name: "Sam Altman",
+        workspace_name: "Acme Corp",
+        email: "sam@acme.com",
+        password: "StrongPassword!1",
+      });
     });
 
-    const [, init] = (global.fetch as jest.Mock).mock.calls[0] as [string, RequestInit];
-    expect(JSON.parse(init.body as string)).toMatchObject({
-      first_name: "Sam",
-      work_email: "sam@acme.com",
-      terms_accepted: true,
-      terms_version: "2026-01",
+    const [url, init] = (global.fetch as jest.Mock).mock.calls[0] as [string, RequestInit];
+    expect(url).toContain("/do_signup");
+    expect(JSON.parse(init.body as string)).toEqual({
+      name: "Sam Altman",
+      workspace_name: "Acme Corp",
+      email: "sam@acme.com",
+      password: "StrongPassword!1",
     });
     expect(loadPendingVerification()?.email).toBe("sam@acme.com");
   });

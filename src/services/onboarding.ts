@@ -5,20 +5,26 @@ import {
   clearPendingVerification,
   savePendingVerification,
 } from "@/lib/onboarding-session";
+import { z } from "zod";
 import {
   PROVISIONING_POLL_INTERVAL_MS,
   TERMS_VERSION,
+  cityOptionSchema,
   completeOnboardingResponseSchema,
+  countryOptionSchema,
   focusResponseSchema,
   googleOnboardingResponseSchema,
+  onboardingProfileResponseSchema,
   onboardingSignupResponseSchema,
   onboardingStateResponseSchema,
   provisioningStatusResponseSchema,
   referralResponseSchema,
   resendOtpResponseSchema,
+  stateOptionSchema,
   verifyEmailResponseSchema,
   type CompleteOnboardingInput,
   type FocusInput,
+  type OnboardingProfileRequest,
   type OnboardingSignupFormInput,
   type OnboardingStateResponse,
   type ProvisioningStatusResponse,
@@ -29,21 +35,26 @@ import {
 export const onboardingKeys = {
   state: ["onboarding", "state"] as const,
   status: ["onboarding", "status"] as const,
+  countries: ["location", "countries"] as const,
+  states: (countryId: string) => ["location", "states", countryId] as const,
+  cities: (stateId: string) => ["location", "cities", stateId] as const,
 };
 
-/** Screen 03 — Start passwordless signup and send 6-digit OTP. */
+/** Screen 03 — Start self-serve signup via `console-core` `POST /do_signup`.
+ *  Stores pending signup in Redis and sends 6-digit OTP; Partner/User/Wallet
+ *  are created only after OTP verification succeeds. */
 export function useOnboardingSignup() {
   return useMutation({
     meta: { silentErrorToast: true },
     mutationFn: async (input: OnboardingSignupFormInput) => {
-      const raw = await consoleApiClient<unknown>("/onboarding/signup", {
+      const raw = await consoleApiClient<unknown>("/do_signup", {
         method: "POST",
         skipAuthRedirect: true,
         body: JSON.stringify({
-          first_name: input.first_name.trim(),
-          work_email: input.work_email.trim().toLowerCase(),
-          terms_accepted: true,
-          terms_version: TERMS_VERSION,
+          name: input.name.trim(),
+          workspace_name: input.workspace_name.trim(),
+          email: input.email.trim().toLowerCase(),
+          password: input.password,
         }),
       });
       const parsed = onboardingSignupResponseSchema.parse(raw);
@@ -148,7 +159,92 @@ export function useOnboardingState(enabled = true) {
   });
 }
 
-/** Screen 05 — Save agent focus (Step 1 of 2). */
+/** Screen 05 ("Tell us about you") — Save optional profile & location details (Step 1 of 3). */
+export function useSaveOnboardingProfile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { silentErrorToast: true },
+    mutationFn: async (input: OnboardingProfileRequest) => {
+      const raw = await consoleApiClient<unknown>("/onboarding/profile", {
+        method: "POST",
+        body: JSON.stringify({
+          skip: Boolean(input.skip),
+          designation: input.designation?.trim() || null,
+          phone_number: input.phone_number?.trim() || null,
+          alternate_phone_number: input.alternate_phone_number?.trim() || null,
+          country_id: input.country_id?.trim() || null,
+          state_id: input.state_id?.trim() || null,
+          city_id: input.city_id?.trim() || null,
+        }),
+      });
+      return onboardingProfileResponseSchema.parse(raw);
+    },
+    onSuccess: (data) => {
+      queryClient.setQueryData<OnboardingStateResponse>(onboardingKeys.state, (prev) =>
+        prev?.onboarding
+          ? {
+              ...prev,
+              user: data.user ? { ...prev.user, ...data.user } : prev.user,
+              onboarding: {
+                ...prev.onboarding,
+                current_step: data.current_step,
+                status: data.status,
+              },
+            }
+          : prev
+      );
+      queryClient.invalidateQueries({ queryKey: onboardingKeys.state });
+    },
+  });
+}
+
+export function useCountries() {
+  return useQuery({
+    queryKey: onboardingKeys.countries,
+    queryFn: async () => {
+      const raw = await consoleApiClient<unknown>("/countries", {
+        skipAuthRedirect: true,
+      });
+      return z.array(countryOptionSchema).parse(raw);
+    },
+    staleTime: 60 * 60 * 1000,
+    retry: 1,
+  });
+}
+
+export function useStates(countryId: string | null | undefined) {
+  return useQuery({
+    queryKey: onboardingKeys.states(countryId ?? ""),
+    queryFn: async () => {
+      const raw = await consoleApiClient<unknown>(
+        `/states?country_id=${encodeURIComponent(countryId!)}`,
+        { skipAuthRedirect: true }
+      );
+      return z.array(stateOptionSchema).parse(raw);
+    },
+    enabled: Boolean(countryId),
+    staleTime: 30 * 60 * 1000,
+    retry: 1,
+  });
+}
+
+export function useCities(stateId: string | null | undefined) {
+  return useQuery({
+    queryKey: onboardingKeys.cities(stateId ?? ""),
+    queryFn: async () => {
+      const raw = await consoleApiClient<unknown>(
+        `/cities?state_id=${encodeURIComponent(stateId!)}`,
+        { skipAuthRedirect: true }
+      );
+      return z.array(cityOptionSchema).parse(raw);
+    },
+    enabled: Boolean(stateId),
+    staleTime: 30 * 60 * 1000,
+    retry: 1,
+  });
+}
+
+/** Screen 06 — Save agent focus (Step 2 of 3). */
 export function useSaveOnboardingFocus() {
   const queryClient = useQueryClient();
   return useMutation({

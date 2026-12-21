@@ -6,7 +6,7 @@ import Link from "next/link";
 import { FormProvider, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { motion } from "framer-motion";
-import { Loader2 } from "lucide-react";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { LegacyOwnerSignup } from "@/components/auth/legacy-owner-signup";
 import { GoogleMark } from "@/components/auth/fields";
 import { LegalDialog, type LegalDoc } from "@/components/auth/info-dialogs";
@@ -47,10 +47,11 @@ function OnboardingSignupScreen() {
   const [accountExists, setAccountExists] = useState(false);
   const [legalDoc, setLegalDoc] = useState<LegalDoc | null>(null);
   const [ssoNotice, setSsoNotice] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const form = useForm<OnboardingSignupFormInput>({
     resolver: zodResolver(onboardingSignupFormSchema),
-    defaultValues: { first_name: "", work_email: "" },
+    defaultValues: { name: "", workspace_name: "", email: "", password: "" },
   });
 
   const {
@@ -89,7 +90,7 @@ function OnboardingSignupScreen() {
           Create your account
         </motion.h1>
         <motion.p variants={fadeUpItem} className="mt-2 text-[15px] text-[#6B7280] text-center">
-          Start free. No password to remember.
+          Create your workspace and verify your email to get started.
         </motion.p>
 
         {/* Static Google SSO trigger — wired to Better Auth in a follow-up step. */}
@@ -130,22 +131,43 @@ function OnboardingSignupScreen() {
             noValidate
           >
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="onboarding-first-name" className="text-[13px] font-medium text-[#374151]">
-                First name
+              <label htmlFor="onboarding-name" className="text-[13px] font-medium text-[#374151]">
+                Full name
               </label>
               <input
-                id="onboarding-first-name"
+                id="onboarding-name"
                 type="text"
-                autoComplete="given-name"
-                placeholder="Sam"
-                aria-invalid={errors.first_name ? true : undefined}
-                aria-describedby={errors.first_name ? "onboarding-first-name-error" : undefined}
+                autoComplete="name"
+                placeholder="Sam Altman"
+                aria-invalid={errors.name ? true : undefined}
+                aria-describedby={errors.name ? "onboarding-name-error" : undefined}
                 className="h-11 w-full rounded-[10px] border border-[#D8DCE3] bg-white px-3.5 text-[15px] text-[#111827] placeholder:text-[#9CA3AF] shadow-[0_1px_2px_rgba(16,24,40,0.04)] focus:outline-none focus:border-[#5B3FF5] focus:ring-[3px] focus:ring-[#5B3FF5]/15 transition-all"
-                {...register("first_name")}
+                {...register("name")}
               />
-              {errors.first_name && (
-                <p id="onboarding-first-name-error" role="alert" className="text-[12.5px] text-red-600">
-                  {errors.first_name.message}
+              {errors.name && (
+                <p id="onboarding-name-error" role="alert" className="text-[12.5px] text-red-600">
+                  {errors.name.message}
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="onboarding-workspace-name" className="text-[13px] font-medium text-[#374151]">
+                Workspace name
+              </label>
+              <input
+                id="onboarding-workspace-name"
+                type="text"
+                autoComplete="organization"
+                placeholder="Acme Corp"
+                aria-invalid={errors.workspace_name ? true : undefined}
+                aria-describedby={errors.workspace_name ? "onboarding-workspace-name-error" : undefined}
+                className="h-11 w-full rounded-[10px] border border-[#D8DCE3] bg-white px-3.5 text-[15px] text-[#111827] placeholder:text-[#9CA3AF] shadow-[0_1px_2px_rgba(16,24,40,0.04)] focus:outline-none focus:border-[#5B3FF5] focus:ring-[3px] focus:ring-[#5B3FF5]/15 transition-all"
+                {...register("workspace_name")}
+              />
+              {errors.workspace_name && (
+                <p id="onboarding-workspace-name-error" role="alert" className="text-[12.5px] text-red-600">
+                  {errors.workspace_name.message}
                 </p>
               )}
             </div>
@@ -159,14 +181,45 @@ function OnboardingSignupScreen() {
                 type="email"
                 autoComplete="email"
                 placeholder="sam@acme.com"
-                aria-invalid={errors.work_email ? true : undefined}
-                aria-describedby={errors.work_email ? "onboarding-work-email-error" : undefined}
+                aria-invalid={errors.email ? true : undefined}
+                aria-describedby={errors.email ? "onboarding-work-email-error" : undefined}
                 className="h-11 w-full rounded-[10px] border border-[#D8DCE3] bg-white px-3.5 text-[15px] text-[#111827] placeholder:text-[#9CA3AF] shadow-[0_1px_2px_rgba(16,24,40,0.04)] focus:outline-none focus:border-[#5B3FF5] focus:ring-[3px] focus:ring-[#5B3FF5]/15 transition-all"
-                {...register("work_email")}
+                {...register("email")}
               />
-              {errors.work_email && (
+              {errors.email && (
                 <p id="onboarding-work-email-error" role="alert" className="text-[12.5px] text-red-600">
-                  {errors.work_email.message}
+                  {errors.email.message}
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="onboarding-password" className="text-[13px] font-medium text-[#374151]">
+                Password
+              </label>
+              <div className="relative">
+                <input
+                  id="onboarding-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  placeholder="8+ chars, upper, lower, number, symbol"
+                  aria-invalid={errors.password ? true : undefined}
+                  aria-describedby={errors.password ? "onboarding-password-error" : undefined}
+                  className="h-11 w-full rounded-[10px] border border-[#D8DCE3] bg-white pl-3.5 pr-10 text-[15px] text-[#111827] placeholder:text-[#9CA3AF] shadow-[0_1px_2px_rgba(16,24,40,0.04)] focus:outline-none focus:border-[#5B3FF5] focus:ring-[3px] focus:ring-[#5B3FF5]/15 transition-all"
+                  {...register("password")}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#6B7280] hover:text-[#111827] transition-colors"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+                </button>
+              </div>
+              {errors.password && (
+                <p id="onboarding-password-error" role="alert" className="text-[12.5px] text-red-600">
+                  {errors.password.message}
                 </p>
               )}
             </div>

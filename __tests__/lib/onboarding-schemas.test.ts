@@ -1,5 +1,6 @@
 import {
   focusRequestSchema,
+  onboardingProfileFormSchema,
   onboardingSignupFormSchema,
   onboardingStateResponseSchema,
   onboardingStepToPath,
@@ -9,18 +10,60 @@ import {
 } from "@/lib/schemas/onboarding";
 
 describe("onboarding schemas", () => {
-  it("validates and normalizes signup inputs", () => {
+  it("validates and normalizes signup inputs with mandatory workspace_name and strong password", () => {
     const parsed = onboardingSignupFormSchema.parse({
-      first_name: "  Sam  ",
-      work_email: "  SAM@Acme.com ",
+      name: "  Sam Altman  ",
+      workspace_name: "  Acme Corp  ",
+      email: "  SAM@Acme.com ",
+      password: "StrongPassword!1",
     });
-    expect(parsed).toEqual({ first_name: "Sam", work_email: "sam@acme.com" });
+    expect(parsed).toEqual({
+      name: "Sam Altman",
+      workspace_name: "Acme Corp",
+      email: "sam@acme.com",
+      password: "StrongPassword!1",
+    });
 
     expect(
-      onboardingSignupFormSchema.safeParse({ first_name: "S", work_email: "sam@acme.com" }).success
+      onboardingSignupFormSchema.safeParse({
+        name: "Sam Altman",
+        workspace_name: "   ",
+        email: "sam@acme.com",
+        password: "StrongPassword!1",
+      }).success
     ).toBe(false);
     expect(
-      onboardingSignupFormSchema.safeParse({ first_name: "Sam", work_email: "not-an-email" }).success
+      onboardingSignupFormSchema.safeParse({
+        name: "Sam Altman",
+        workspace_name: "Acme Corp",
+        email: "sam@acme.com",
+        password: "weak",
+      }).success
+    ).toBe(false);
+    expect(
+      onboardingSignupFormSchema.safeParse({
+        name: "S",
+        workspace_name: "Acme Corp",
+        email: "sam@acme.com",
+        password: "StrongPassword!1",
+      }).success
+    ).toBe(false);
+  });
+
+  it("accepts empty optional profile fields and validates E.164 phone numbers", () => {
+    expect(
+      onboardingProfileFormSchema.safeParse({
+        designation: "  ",
+        phone_number: "",
+        alternate_phone_number: "+919876543210",
+        country_id: "",
+        state_id: "",
+        city_id: "",
+      }).success
+    ).toBe(true);
+
+    expect(
+      onboardingProfileFormSchema.safeParse({ phone_number: "98765" }).success
     ).toBe(false);
   });
 
@@ -86,6 +129,7 @@ describe("onboarding schemas", () => {
 
   it("maps steps to routes and sanitizes redirects", () => {
     expect(onboardingStepToPath("verify_email")).toBe("/onboarding/verify-email");
+    expect(onboardingStepToPath("profile")).toBe("/onboarding/about-you");
     expect(onboardingStepToPath("focus")).toBe("/onboarding/focus");
     expect(onboardingStepToPath("referral")).toBe("/onboarding/referral");
     expect(onboardingStepToPath("provisioning")).toBe("/onboarding/setting-up");

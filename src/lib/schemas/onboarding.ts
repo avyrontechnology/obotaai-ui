@@ -10,6 +10,7 @@ export const PROVISIONING_TIMEOUT_MS = 90_000;
 
 export const onboardingStepSchema = z.enum([
   "verify_email",
+  "profile",
   "focus",
   "referral",
   "provisioning",
@@ -84,19 +85,83 @@ export const normalizedProvisioningStepsSchema = z.preprocess((value) => {
 /* Form / Request Schemas                                                   */
 /* ------------------------------------------------------------------------ */
 
+const NAME_REGEX = /^[A-Za-z]+([ '\-.][A-Za-z]+)*\.?$/;
+const PASSWORD_REGEX = /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[!@#$%^&*(),.?":{}|<>]).{8,}$/;
+const PHONE_REGEX = /^\+[1-9]\d{7,14}$/;
+
 export const onboardingSignupFormSchema = z.object({
-  first_name: z
+  name: z
     .string()
     .trim()
-    .min(2, "First name must be at least 2 characters")
-    .max(56, "First name must be 56 characters or fewer"),
-  work_email: z
+    .min(2, "Full name must be at least 2 characters")
+    .max(56, "Full name must be 56 characters or fewer")
+    .regex(NAME_REGEX, "Name contains invalid characters"),
+  workspace_name: z
+    .string()
+    .trim()
+    .min(2, "Workspace name must be at least 2 characters")
+    .max(128, "Workspace name must be 128 characters or fewer"),
+  email: z
     .string()
     .trim()
     .toLowerCase()
     .email("Enter a valid work email"),
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters")
+    .regex(
+      PASSWORD_REGEX,
+      "Include an uppercase letter, a lowercase letter, a number, and a special character"
+    ),
 });
 export type OnboardingSignupFormInput = z.infer<typeof onboardingSignupFormSchema>;
+
+export const onboardingProfileFormSchema = z.object({
+  designation: z.string().max(128, "Keep your role under 128 characters").optional(),
+  phone_number: z
+    .string()
+    .optional()
+    .refine(
+      (value) => !value || value.trim() === "" || PHONE_REGEX.test(value.trim()),
+      { message: "Enter a valid phone number (e.g., +919988776655)" }
+    ),
+  alternate_phone_number: z
+    .string()
+    .optional()
+    .refine(
+      (value) => !value || value.trim() === "" || PHONE_REGEX.test(value.trim()),
+      { message: "Enter a valid phone number (e.g., +919988776655)" }
+    ),
+  country_id: z.string().optional(),
+  state_id: z.string().optional(),
+  city_id: z.string().optional(),
+});
+export type OnboardingProfileFormInput = z.infer<typeof onboardingProfileFormSchema>;
+
+export type OnboardingProfileRequest = OnboardingProfileFormInput & {
+  skip?: boolean;
+};
+
+export const countryOptionSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  code: z.string().nullable().optional(),
+});
+export type CountryOption = z.infer<typeof countryOptionSchema>;
+
+export const stateOptionSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  country_id: z.string().nullable().optional(),
+});
+export type StateOption = z.infer<typeof stateOptionSchema>;
+
+export const cityOptionSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  state_id: z.string().nullable().optional(),
+});
+export type CityOption = z.infer<typeof cityOptionSchema>;
 
 export const verifyEmailRequestSchema = z.object({
   work_email: z.string().trim().toLowerCase().email("Enter a valid work email"),
@@ -150,11 +215,32 @@ export type CompleteOnboardingInput = z.infer<typeof completeOnboardingRequestSc
 
 export const onboardingSignupResponseSchema = z.object({
   email: z.string().email(),
+  workspace_name: z.string().optional(),
   otp_expires_in_seconds: z.number(),
   resend_cooldown_seconds: z.number(),
   current_step: onboardingStepSchema,
 });
 export type OnboardingSignupResponse = z.infer<typeof onboardingSignupResponseSchema>;
+
+export const onboardingProfileResponseSchema = z.object({
+  current_step: onboardingStepSchema,
+  status: onboardingStatusSchema,
+  user: z
+    .object({
+      id: z.string(),
+      name: z.string().nullable().optional(),
+      first_name: z.string().nullable().optional(),
+      email: z.string().email(),
+      designation: z.string().nullable().optional(),
+      phone_number: z.string().nullable().optional(),
+      alternate_phone_number: z.string().nullable().optional(),
+      country_id: z.string().nullable().optional(),
+      state_id: z.string().nullable().optional(),
+      city_id: z.string().nullable().optional(),
+    })
+    .optional(),
+});
+export type OnboardingProfileResponse = z.infer<typeof onboardingProfileResponseSchema>;
 
 export const resendOtpResponseSchema = z.object({
   email: z.string().email(),
@@ -176,6 +262,14 @@ export const verifyEmailResponseSchema = z.object({
     is_email_verified: z.boolean().optional(),
     is_obotaai_enabled: z.boolean().optional(),
   }),
+  partner: z
+    .object({
+      id: z.string().nullable().optional(),
+      name: z.string().nullable().optional(),
+      slug: z.string().nullable().optional(),
+    })
+    .nullable()
+    .optional(),
   onboarding: z.object({
     current_step: onboardingStepSchema,
     status: onboardingStatusSchema,
@@ -194,6 +288,12 @@ export const onboardingStateResponseSchema = z.object({
     first_name: z.string().nullable().optional(),
     name: z.string().nullable().optional(),
     email: z.string().email(),
+    designation: z.string().nullable().optional(),
+    phone_number: z.string().nullable().optional(),
+    alternate_phone_number: z.string().nullable().optional(),
+    country_id: z.string().nullable().optional(),
+    state_id: z.string().nullable().optional(),
+    city_id: z.string().nullable().optional(),
     walkthrough_status: z.string().nullable().optional(),
     is_walkthrough_completed: z.boolean().optional(),
   }),
@@ -277,6 +377,8 @@ export function onboardingStepToPath(step: OnboardingStep): string {
   switch (step) {
     case "verify_email":
       return "/onboarding/verify-email";
+    case "profile":
+      return "/onboarding/about-you";
     case "focus":
       return "/onboarding/focus";
     case "referral":

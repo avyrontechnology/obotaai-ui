@@ -18,11 +18,12 @@ export function OnboardingShell({
   children,
   contentClassName,
 }: {
-  step?: 1 | 2;
+  step?: 1 | 2 | 3;
   children: ReactNode;
   contentClassName?: string;
 }) {
   const pathname = usePathname();
+  const totalSteps = 3;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -30,9 +31,9 @@ export function OnboardingShell({
         <header className="w-full px-6 md:px-10 h-[76px] flex items-center justify-between shrink-0">
           <OtobaOnboardingLogo href="/signup" />
           {step && (
-            <div className="flex items-center gap-3" aria-label={`Step ${step} of 2`}>
+            <div className="flex items-center gap-3" aria-label={`Step ${step} of ${totalSteps}`}>
               <div className="flex items-center gap-1.5" aria-hidden="true">
-                {[1, 2].map((segment) => {
+                {[1, 2, 3].map((segment) => {
                   const active = step >= segment;
                   return (
                     <span
@@ -57,7 +58,7 @@ export function OnboardingShell({
                 transition={{ duration: 0.4, ease: EASE_SMOOTH }}
                 className="text-[12.5px] font-medium text-[#6B7280] tabular-nums whitespace-nowrap"
               >
-                Step {step} of 2
+                Step {step} of {totalSteps}
               </motion.span>
             </div>
           )}
