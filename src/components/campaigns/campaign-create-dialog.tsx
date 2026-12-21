@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Modal } from "@/components/common/modal";
@@ -11,7 +11,10 @@ import {
   createCampaignSchema,
   type CampaignPurpose,
 } from "@/lib/schemas/campaigns";
+import { didDigits } from "@/lib/did";
 import { useAgents } from "@/services/api";
+import { usePhoneNumbers } from "@/services/platform/phone-numbers";
+import { useTalkoPartners } from "@/services/platform/talko-partners";
 import { useCreateCampaign } from "@/services/platform/campaigns";
 
 interface Props {
@@ -35,7 +38,20 @@ export function CampaignCreateDialog({ open, onClose }: Props) {
   const [maxConcurrency, setMaxConcurrency] = useState("20");
   const [maxAttempts, setMaxAttempts] = useState("3");
   const [retryMinutes, setRetryMinutes] = useState("30");
+  const { data: partners } = useTalkoPartners();
+  const { data: inventory } = usePhoneNumbers();
+  const [pickedNumbers, setPickedNumbers] = useState<string[]>([]);
   const [fromNumbers, setFromNumbers] = useState("");
+
+  // The caller's own numbers: Talko DIDs first, then inventory, one entry per real number.
+  const knownNumbers = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const did of (partners ?? []).flatMap((p) => p.dids)) seen.set(didDigits(did), did);
+    for (const row of inventory ?? []) if (!seen.has(didDigits(row.number))) seen.set(didDigits(row.number), row.number);
+    return [...seen.values()];
+  }, [partners, inventory]);
+  const togglePicked = (number: string) =>
+    setPickedNumbers((current) => (current.includes(number) ? current.filter((n) => n !== number) : [...current, number]));
   const [windowOn, setWindowOn] = useState(false);
   const [windowStart, setWindowStart] = useState("10:00");
   const [windowEnd, setWindowEnd] = useState("18:00");
@@ -49,10 +65,15 @@ export function CampaignCreateDialog({ open, onClose }: Props) {
       max_concurrency: Number(maxConcurrency),
       max_attempts: Number(maxAttempts),
       retry_delay_seconds: Math.round(Number(retryMinutes) * 60),
-      from_numbers: fromNumbers
-        .split(/[\s,]+/)
-        .map((n) => n.trim())
-        .filter(Boolean),
+      from_numbers: [
+        ...new Set([
+          ...pickedNumbers,
+          ...fromNumbers
+            .split(/[\s,]+/)
+            .map((n) => n.trim())
+            .filter(Boolean),
+        ]),
+      ],
       window_start: windowOn ? windowStart : null,
       window_end: windowOn ? windowEnd : null,
     });
@@ -121,10 +142,28 @@ export function CampaignCreateDialog({ open, onClose }: Props) {
             <input className={fieldStyles.field} inputMode="numeric" value={retryMinutes} onChange={(e) => setRetryMinutes(e.target.value)} />
           </label>
         </div>
-        <label className="block text-sm font-medium">
-          Caller numbers (optional, comma separated)
-          <input className={fieldStyles.field} value={fromNumbers} onChange={(e) => setFromNumbers(e.target.value)} placeholder="+9179…" />
-        </label>
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">Caller numbers (optional)</legend>
+          {knownNumbers.length > 0 ? (
+            <div className="space-y-1">
+              {knownNumbers.map((number) => (
+                <label key={number} className="flex items-center gap-2 text-sm font-mono">
+                  <input type="checkbox" checked={pickedNumbers.includes(number)} onChange={() => togglePicked(number)} />
+                  {number}
+                </label>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">No numbers yet — connect Talko or add one under Phone Numbers.</p>
+          )}
+          <input
+            className={fieldStyles.field}
+            aria-label="Other caller numbers"
+            value={fromNumbers}
+            onChange={(e) => setFromNumbers(e.target.value)}
+            placeholder="Other numbers, comma separated"
+          />
+        </fieldset>
         <div className="space-y-2 text-sm">
           <label className="flex items-center gap-2 font-medium">
             <input type="checkbox" checked={windowOn} onChange={(e) => setWindowOn(e.target.checked)} />

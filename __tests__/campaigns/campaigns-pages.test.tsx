@@ -10,6 +10,8 @@ jest.mock("@/services/platform/campaigns", () => ({
   useCreateCampaign: () => ({ mutateAsync: jest.fn(), isPending: false }),
 }));
 jest.mock("@/services/api", () => ({ useAgents: () => ({ data: [] }) }));
+jest.mock("@/services/platform/talko-partners", () => ({ useTalkoPartners: () => ({ data: [] }) }));
+jest.mock("@/services/platform/phone-numbers", () => ({ usePhoneNumbers: () => ({ data: [] }) }));
 jest.mock("@/lib/rbac", () => ({ useCan: () => true }));
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }));
 
