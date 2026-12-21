@@ -15,7 +15,8 @@ import { didDigits } from "@/lib/did";
 import { useAgents } from "@/services/api";
 import { usePhoneNumbers } from "@/services/platform/phone-numbers";
 import { useTalkoPartners } from "@/services/platform/talko-partners";
-import { useCreateCampaign } from "@/services/platform/campaigns";
+import { useCreateCampaign, useImportLeadLists } from "@/services/platform/campaigns";
+import { useLeadLists } from "@/services/platform/lead-lists";
 
 interface Props {
   open: boolean;
@@ -32,6 +33,11 @@ export function CampaignCreateDialog({ open, onClose }: Props) {
   const router = useRouter();
   const { data: agents } = useAgents();
   const create = useCreateCampaign();
+  const importLeads = useImportLeadLists();
+  const { data: leadLists } = useLeadLists();
+  const [pickedLists, setPickedLists] = useState<string[]>([]);
+  const [consentSource, setConsentSource] = useState("");
+  const [consentDate, setConsentDate] = useState("");
   const [name, setName] = useState("");
   const [agentId, setAgentId] = useState("");
   const [purpose, setPurpose] = useState<CampaignPurpose>("service");
@@ -81,10 +87,33 @@ export function CampaignCreateDialog({ open, onClose }: Props) {
       setErrors(parsed.error.issues.map((issue) => issue.message));
       return;
     }
+    if (Boolean(consentSource.trim()) !== Boolean(consentDate)) {
+      setErrors(["Give both the consent source and the consent date, or neither."]);
+      return;
+    }
     setErrors([]);
     try {
       const campaign = await create.mutateAsync(parsed.data);
-      notify.success("Campaign created", { description: "Upload recipients, then start it." });
+      if (pickedLists.length === 0) {
+        notify.success("Campaign created", { description: "Upload recipients, then start it." });
+      } else {
+        try {
+          const consent =
+            consentSource.trim() && consentDate
+              ? { consent_source: consentSource.trim(), consent_at: new Date(`${consentDate}T00:00:00Z`).toISOString() }
+              : {};
+          const done = await importLeads.mutateAsync({
+            id: campaign.campaign_id,
+            input: { lead_list_ids: pickedLists, ...consent },
+          });
+          notify.success("Campaign created", {
+            description: `${done.accepted.toLocaleString()} recipients added from your lead lists (${done.duplicates.toLocaleString()} duplicates, ${done.invalid.toLocaleString()} invalid).`,
+          });
+        } catch (error) {
+          // The campaign exists; only the import failed, so keep going to it.
+          notify.error("Campaign created, but the lead lists could not be added", error);
+        }
+      }
       onClose();
       router.push(`/campaigns/${campaign.campaign_id}`);
     } catch (error) {
@@ -142,6 +171,55 @@ export function CampaignCreateDialog({ open, onClose }: Props) {
             <input className={fieldStyles.field} inputMode="numeric" value={retryMinutes} onChange={(e) => setRetryMinutes(e.target.value)} />
           </label>
         </div>
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">Recipients from lead lists (optional)</legend>
+          {(leadLists ?? []).length > 0 ? (
+            <div className="space-y-1">
+              {(leadLists ?? []).map((list) => (
+                <label key={list.list_id} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={pickedLists.includes(list.list_id)}
+                    onChange={() =>
+                      setPickedLists((current) =>
+                        current.includes(list.list_id) ? current.filter((id) => id !== list.list_id) : [...current, list.list_id]
+                      )
+                    }
+                  />
+                  {list.name}
+                  <span className="text-xs text-muted-foreground">{list.lead_count.toLocaleString()} leads</span>
+                </label>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              No lead lists yet. Upload one under Lead Lists, or upload a CSV on the campaign page.
+            </p>
+          )}
+          {pickedLists.length > 0 && (
+            <div className="grid grid-cols-2 gap-3">
+              <input
+                className={fieldStyles.field}
+                aria-label="Consent source"
+                value={consentSource}
+                onChange={(e) => setConsentSource(e.target.value)}
+                placeholder="Consent source (optional)"
+              />
+              <input
+                className={fieldStyles.field}
+                aria-label="Consent date"
+                type="date"
+                value={consentDate}
+                onChange={(e) => setConsentDate(e.target.value)}
+              />
+            </div>
+          )}
+          {pickedLists.length > 0 && purpose === "promotional" && (
+            <p className="text-xs text-muted-foreground">
+              Promotional calls skip anyone without a recorded consent. Fill both fields only if your lists carry consent you can stand behind.
+            </p>
+          )}
+        </fieldset>
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">Caller numbers (optional)</legend>
           {knownNumbers.length > 0 ? (

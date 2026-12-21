@@ -10,6 +10,7 @@ import {
   dncAddResultSchema,
   dncListSchema,
   dncRemoveResultSchema,
+  leadListImportResultSchema,
   recipientListSchema,
   timelineSchema,
   uploadCompleteSchema,
@@ -17,6 +18,7 @@ import {
   type Campaign,
   type CampaignAction,
   type CreateCampaignInput,
+  type LeadListImportInput,
   type RecipientStatus,
 } from "@/lib/schemas/campaigns";
 
@@ -104,6 +106,24 @@ export function useCampaignAction() {
     onSuccess: (campaign) => {
       queryClient.setQueryData(campaignKeys.detail(campaign.campaign_id), campaign);
       queryClient.invalidateQueries({ queryKey: campaignKeys.all });
+    },
+  });
+}
+
+/** Copy saved lead lists into a campaign's recipients (same rules as a CSV row). */
+export function useImportLeadLists() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, input }: { id: string; input: LeadListImportInput }) =>
+      leadListImportResultSchema.parse(
+        await apiClient<unknown>(`${BASE}/${id}/recipients/lead-lists`, {
+          method: "POST",
+          body: JSON.stringify(input),
+        })
+      ),
+    onSuccess: (_result, { id }) => {
+      void queryClient.invalidateQueries({ queryKey: campaignKeys.detail(id) });
+      void queryClient.invalidateQueries({ queryKey: ["campaigns", id, "recipients"] });
     },
   });
 }

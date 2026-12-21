@@ -159,6 +159,22 @@ export const uploadCompleteSchema = chunkResultSchema.extend({
 });
 export type UploadComplete = z.infer<typeof uploadCompleteSchema>;
 
+/** Result of copying saved lead lists into a campaign (engine spec 0091). */
+export const leadListImportResultSchema = z.object({
+  accepted: z.number(),
+  duplicates: z.number(),
+  invalid: z.number(),
+  errors: z.array(z.tuple([z.number(), z.string()])).default([]),
+});
+export type LeadListImportResult = z.infer<typeof leadListImportResultSchema>;
+
+export interface LeadListImportInput {
+  lead_list_ids: string[];
+  /** Explicit consent attestation for leads that carry none; both or neither. */
+  consent_source?: string;
+  consent_at?: string;
+}
+
 export const dncAddResultSchema = z.object({ added: z.number(), already_listed: z.number(), invalid: z.number() });
 export const dncRemoveResultSchema = z.object({ removed: z.number() });
 export const dncListSchema = z.array(z.string());

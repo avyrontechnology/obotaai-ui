@@ -8,8 +8,10 @@ const useCampaigns = jest.fn();
 jest.mock("@/services/platform/campaigns", () => ({
   useCampaigns: () => useCampaigns(),
   useCreateCampaign: () => ({ mutateAsync: jest.fn(), isPending: false }),
+  useImportLeadLists: () => ({ mutateAsync: jest.fn(), isPending: false }),
 }));
 jest.mock("@/services/api", () => ({ useAgents: () => ({ data: [] }) }));
+jest.mock("@/services/platform/lead-lists", () => ({ useLeadLists: () => ({ data: [] }) }));
 jest.mock("@/services/platform/talko-partners", () => ({ useTalkoPartners: () => ({ data: [] }) }));
 jest.mock("@/services/platform/phone-numbers", () => ({ usePhoneNumbers: () => ({ data: [] }) }));
 jest.mock("@/lib/rbac", () => ({ useCan: () => true }));
