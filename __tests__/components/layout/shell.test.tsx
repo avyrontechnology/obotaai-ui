@@ -28,7 +28,7 @@ describe("app shell", () => {
   it("exposes every route exactly once", () => {
     const hrefs = FLAT_NAV_ITEMS.map((item) => item.href);
     expect(new Set(hrefs).size).toBe(hrefs.length);
-    for (const href of ["/", "/agents", "/calls", "/batches", "/playground", "/settings"]) {
+    for (const href of ["/", "/agents", "/calls", "/campaigns", "/playground", "/settings"]) {
       expect(hrefs).toContain(href);
     }
   });

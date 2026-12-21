@@ -247,15 +247,6 @@ export const ExecutionDrawer = memo(function ExecutionDrawer({ executionId, onCl
               >
                 Agent <ExternalLink aria-hidden="true" className="w-3 h-3" />
               </Link>
-              {execution.batch_id && (
-                <Link
-                  href={`/batches/${execution.batch_id}`}
-                  onClick={onClose}
-                  className="inline-flex items-center gap-1 text-xs font-mono text-ember-700 dark:text-ember-300 hover:underline underline-offset-4"
-                >
-                  Batch <ExternalLink aria-hidden="true" className="w-3 h-3" />
-                </Link>
-              )}
             </div>
 
             {hasRecording && (

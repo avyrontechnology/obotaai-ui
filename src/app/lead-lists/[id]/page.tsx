@@ -65,7 +65,7 @@ export default function LeadListDetailPage({ params }: { params: Promise<{ id: s
         className="mb-8"
         actions={
           <Link
-            href={`/batches?new=1&lead_list_id=${leadList.list_id}`}
+            href="/campaigns"
             className="h-11 px-5 rounded-2xl bg-primary text-primary-foreground font-medium text-sm shadow-lg shadow-primary/20 transition-all hover:bg-primary/90 flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember-400/50 motion-reduce:transition-none"
           >
             <Megaphone className="w-4 h-4" aria-hidden="true" /> New campaign from this list

@@ -207,7 +207,7 @@ export default function AgentOverviewPage({ params }: { params: Promise<{ id: st
             Calls <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </Link>
           <Link
-            href={`/batches?agent=${agent.agent_id}&new=1`}
+            href="/campaigns"
             className="h-11 px-5 rounded-2xl bg-card border border-border text-muted-foreground hover:text-foreground font-medium text-sm hover:bg-accent transition-colors duration-200 hidden sm:flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember-400/50"
           >
             Campaign <ArrowRight className="w-4 h-4" aria-hidden="true" />

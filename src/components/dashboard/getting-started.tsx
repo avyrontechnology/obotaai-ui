@@ -5,7 +5,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { Bot, Check, ChevronRight, Megaphone, PhoneCall } from "lucide-react";
 import { useAgents } from "@/services/api";
-import { useBatches } from "@/services/platform/batches";
+import { useCampaigns } from "@/services/platform/campaigns";
 import { useExecutions } from "@/services/platform/executions";
 import { useMounted } from "@/lib/use-mounted";
 import { cn } from "@/lib/utils";
@@ -15,7 +15,7 @@ const DISMISS_KEY = "otobaai-getting-started-dismissed";
 export function GettingStarted() {
   const { data: agents } = useAgents();
   const { data: executions } = useExecutions();
-  const { data: batches } = useBatches();
+  const { data: campaigns } = useCampaigns();
   const mounted = useMounted();
   const [dismissed, setDismissed] = useState(
     () => typeof window !== "undefined" && window.localStorage.getItem(DISMISS_KEY) === "1"
@@ -44,11 +44,11 @@ export function GettingStarted() {
       cta: "Open Playground",
     },
     {
-      done: (batches ?? []).length > 0,
+      done: (campaigns ?? []).length > 0,
       icon: Megaphone,
       title: "Launch a campaign",
       description: "Upload a list and start bulk calling.",
-      href: "/batches",
+      href: "/campaigns",
       cta: "New campaign",
     },
   ];
