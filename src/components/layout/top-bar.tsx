@@ -12,7 +12,6 @@ import { cn } from "@/lib/utils";
 const SEGMENT_LABELS: Record<string, string> = {
   agents: "OboFleet",
   calls: "Call History",
-  batches: "Batch Campaigns",
   campaigns: "Campaigns",
   playground: "Studio",
   library: "Knowledge Base",

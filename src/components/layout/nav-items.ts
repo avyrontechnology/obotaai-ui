@@ -3,7 +3,6 @@ import {
   CreditCard,
   Database,
   Key,
-  Layers,
   LayoutDashboard,
   Megaphone,
   MessagesSquare,
@@ -61,7 +60,6 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Operate",
     items: [
       { label: "Call History", href: "/calls", icon: PhoneCall, match: startsWith("/calls") },
-      { label: "Batch Campaigns", href: "/batches", icon: Layers, match: startsWith("/batches") },
       { label: "Campaigns", href: "/campaigns", icon: Megaphone, match: startsWith("/campaigns") },
       { label: "Lead Lists", href: "/lead-lists", icon: Users, match: startsWith("/lead-lists") },
     ],

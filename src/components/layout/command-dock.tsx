@@ -1,6 +1,6 @@
 "use client";
 
-import { MessagesSquare, Activity, Layers, Database, PhoneCall, Settings, Workflow, LayoutDashboard } from "lucide-react";
+import { MessagesSquare, Activity, Megaphone, Database, PhoneCall, Settings, Workflow, LayoutDashboard } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -12,7 +12,7 @@ export function CommandDock() {
     { icon: LayoutDashboard, label: "Dashboard", href: "/" },
     { icon: Activity, label: "OboFleet", href: "/agents" },
     { icon: PhoneCall, label: "Call History", href: "/calls" },
-    { icon: Layers, label: "Batch Campaigns", href: "/batches" },
+    { icon: Megaphone, label: "Campaigns", href: "/campaigns" },
     { icon: MessagesSquare, label: "Playground", href: "/playground" },
     { icon: Database, label: "Knowledge Base", href: "/library" },
     { icon: Workflow, label: "Flows", href: "/flows" },

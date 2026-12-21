@@ -74,7 +74,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         run: () => setTheme(theme === "dark" ? "light" : "dark"),
       },
       { key: "action:agent", group: "Actions", label: "New agent", href: "/agents/new" },
-      { key: "action:campaign", group: "Actions", label: "New batch campaign", href: "/batches" },
+      { key: "action:campaign", group: "Actions", label: "New campaign", href: "/campaigns" },
       { key: "action:topup", group: "Actions", label: "Top up credits", href: "/billing" },
     ];
     const recent: PaletteEntry[] = (agents ?? []).slice(0, 5).map((agent) => ({
