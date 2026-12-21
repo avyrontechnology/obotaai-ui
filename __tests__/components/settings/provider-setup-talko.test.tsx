@@ -1,8 +1,9 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ProviderSetup } from "@/components/settings/provider-setup";
 import { KIND_FIELDS } from "@/lib/integrations/catalog";
 
 const partners = jest.fn();
+const linkMutate = jest.fn();
 jest.mock("@/services/platform/integrations", () => ({
   useIntegrations: () => ({ data: [], isLoading: false }),
   useCreateIntegration: () => ({ mutateAsync: jest.fn(), isPending: false }),
@@ -13,6 +14,7 @@ jest.mock("@/services/platform/talko-partners", () => ({
   useTalkoPartners: () => partners(),
   usePreviewTalkoPartner: () => ({ mutateAsync: jest.fn(), isPending: false }),
   useConnectTalkoPartner: () => ({ mutateAsync: jest.fn(), isPending: false }),
+  useLinkTalkoPartner: () => ({ mutateAsync: linkMutate, isPending: false }),
 }));
 
 describe("Talko on the Numbers page", () => {
@@ -44,5 +46,25 @@ describe("Talko on the Numbers page", () => {
     render(<ProviderSetup />);
     fireEvent.click(screen.getByRole("button", { name: "Connect Talko" }));
     expect(screen.getByLabelText("Talko API key")).toHaveAttribute("autocomplete", "new-password");
+  });
+
+  it("links with one click and no key typed, closing on success", async () => {
+    partners.mockReturnValue({ data: [] });
+    linkMutate.mockResolvedValue({ partner_id: "p1" });
+    render(<ProviderSetup />);
+    fireEvent.click(screen.getByRole("button", { name: "Connect Talko" }));
+    fireEvent.click(screen.getByRole("button", { name: "Link my Talko account" }));
+    await waitFor(() => expect(linkMutate).toHaveBeenCalledWith({ display_name: "" }));
+    await waitFor(() => expect(screen.queryByLabelText("Talko API key")).not.toBeInTheDocument());
+  });
+
+  it("falls back to the manual key when automatic linking fails", async () => {
+    partners.mockReturnValue({ data: [] });
+    linkMutate.mockRejectedValue(new Error("not enabled"));
+    render(<ProviderSetup />);
+    fireEvent.click(screen.getByRole("button", { name: "Connect Talko" }));
+    fireEvent.click(screen.getByRole("button", { name: "Link my Talko account" }));
+    expect(await screen.findByText(/paste a Talko API key below/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Talko API key")).toBeInTheDocument();
   });
 });

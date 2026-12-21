@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AlertCircle, Check, Loader2, Phone, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import {
   useConnectTalkoPartner,
+  useLinkTalkoPartner,
   useDeleteTalkoPartner,
   usePreviewTalkoPartner,
   useRefreshTalkoPartnerDids,
@@ -46,6 +47,7 @@ function DidChips({ dids, defaultDid }: { dids: string[]; defaultDid?: string | 
 export function TalkoConnectModal({ onClose }: { onClose: () => void }) {
   const preview = usePreviewTalkoPartner();
   const connect = useConnectTalkoPartner();
+  const link = useLinkTalkoPartner();
   const [apiKey, setApiKey] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [manualPartnerId, setManualPartnerId] = useState("");
@@ -62,6 +64,17 @@ export function TalkoConnectModal({ onClose }: { onClose: () => void }) {
       if (!displayName.trim() && fetched.partner_id) setDisplayName(`Partner ${fetched.partner_id}`);
     } catch {
       setError("Could not validate that key. Check it and retry.");
+    }
+  };
+
+  const handleLink = async () => {
+    if (link.isPending) return;
+    setError(null);
+    try {
+      await link.mutateAsync({ display_name: displayName.trim() });
+      onClose();
+    } catch {
+      setError("Could not link automatically. You can paste a Talko API key below instead.");
     }
   };
 
@@ -88,6 +101,17 @@ export function TalkoConnectModal({ onClose }: { onClose: () => void }) {
       title={<h4 className="font-semibold text-foreground">Connect Talko</h4>}
       className="max-w-md space-y-3"
     >
+      <button
+        onClick={handleLink}
+        disabled={link.isPending}
+        className="w-full h-11 rounded-2xl bg-foreground text-background text-sm font-semibold disabled:opacity-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember-400/50 motion-reduce:transition-none"
+      >
+        {link.isPending ? "Linking…" : "Link my Talko account"}
+      </button>
+      <p className="text-xs text-muted-foreground text-center">
+        Uses your signed-in account. No key to copy or paste.
+      </p>
+      <p className="text-xs text-muted-foreground text-center">or use a key you already have</p>
       <label className="flex flex-col gap-1.5 min-w-0">
         <span className="text-xs font-medium text-foreground">Your Talko API key</span>
         <input

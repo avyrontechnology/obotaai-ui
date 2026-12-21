@@ -110,6 +110,24 @@ export function useConnectTalkoPartner() {
   });
 }
 
+/**
+ * One-button link: the engine asks console-core for a short-lived Talko key for the signed-in user's
+ * own partner and connects with it. No key is typed, shown, or returned to the browser.
+ */
+export function useLinkTalkoPartner() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { display_name?: string } = {}) => {
+      const raw = await apiClient<unknown>("/talko/partners/link", {
+        method: "POST",
+        body: JSON.stringify({ display_name: input.display_name ?? "" }),
+      });
+      return talkoPartnerViewSchema.parse(raw) as TalkoPartner;
+    },
+    onSuccess: (partner) => invalidatePartners(queryClient, partner.partner_id),
+  });
+}
+
 export function useRefreshTalkoPartnerDids() {
   const queryClient = useQueryClient();
   return useMutation({
