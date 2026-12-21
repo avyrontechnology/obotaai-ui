@@ -37,10 +37,21 @@ export function useCreatePhoneNumber() {
 export function useAssignPhoneNumber() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, agent_id }: { id: string; agent_id: string }) => {
+    mutationFn: async ({
+      id,
+      agent_id,
+      talko_partner_id,
+      talko_vendor_config_id,
+    }: {
+      id: string;
+      agent_id: string;
+      talko_partner_id?: string;
+      talko_vendor_config_id?: string;
+    }) => {
+      // Omitted Talko fields keep what the engine already stores.
       const raw = await apiClient<unknown>(`/phone-numbers/${id}/assign`, {
         method: "POST",
-        body: JSON.stringify({ agent_id }),
+        body: JSON.stringify({ agent_id, talko_partner_id, talko_vendor_config_id }),
       });
       return phoneNumberSchema.parse(raw) as PhoneNumber;
     },
