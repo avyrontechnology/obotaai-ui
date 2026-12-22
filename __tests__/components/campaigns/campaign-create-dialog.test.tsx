@@ -118,4 +118,16 @@ describe("CampaignCreateDialog caller numbers", () => {
     await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
     expect(mutateAsync.mock.calls[0][0]).toMatchObject({ daily_call_cap: 250 });
   });
+
+  it("sends the start time as an ISO instant and refuses one in the past", async () => {
+    open();
+    fireEvent.change(screen.getByLabelText(/Start at/), { target: { value: "2020-01-01T09:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create campaign" }));
+    expect(await screen.findByText("Choose a start time in the future.")).toBeInTheDocument();
+    expect(mutateAsync).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(/Start at/), { target: { value: "2099-01-01T09:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create campaign" }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
+    expect(mutateAsync.mock.calls[0][0].scheduled_at).toBe(new Date("2099-01-01T09:00").toISOString());
+  });
 });

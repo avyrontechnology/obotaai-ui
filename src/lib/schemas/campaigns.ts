@@ -51,6 +51,7 @@ export const campaignSchema = z.object({
   daily_call_cap: z.number().nullable().default(null),
   cap_timezone: z.string().default("Asia/Kolkata"),
   daily_calls_today: z.number().nullable().default(null),
+  scheduled_at: z.string().nullable().default(null),
   purpose: z.string(),
   window_start: z.string().nullable().default(null),
   window_end: z.string().nullable().default(null),
@@ -76,6 +77,7 @@ export const createCampaignSchema = z
     pacing_ratio: z.number().int().min(1).max(5).default(1),
     max_call_seconds: z.number().int().min(10).max(3600).nullable().default(null),
     daily_call_cap: z.number().int().min(1).max(100_000).nullable().default(null),
+    scheduled_at: z.string().nullable().default(null),
     purpose: z.enum(CAMPAIGN_PURPOSES).default("service"),
     window_start: z.string().regex(hhmm, "Use HH:MM").nullable().default(null),
     window_end: z.string().regex(hhmm, "Use HH:MM").nullable().default(null),
@@ -189,7 +191,7 @@ export const dncRemoveResultSchema = z.object({ removed: z.number() });
 export const dncListSchema = z.array(z.string());
 
 /** Lifecycle actions the backend accepts, and which statuses each is legal from (mirrors `action_target`). */
-export const CAMPAIGN_ACTIONS = ["start", "pause", "resume", "stop"] as const;
+export const CAMPAIGN_ACTIONS = ["start", "pause", "resume", "stop", "schedule", "unschedule"] as const;
 export type CampaignAction = (typeof CAMPAIGN_ACTIONS)[number];
 
 const LEGAL_FROM: Record<CampaignAction, readonly CampaignStatus[]> = {
@@ -197,6 +199,8 @@ const LEGAL_FROM: Record<CampaignAction, readonly CampaignStatus[]> = {
   pause: ["running", "scheduled"],
   resume: ["paused", "blocked_no_funds"],
   stop: ["draft", "scheduled", "running", "paused", "blocked_no_funds"],
+  schedule: ["draft"],
+  unschedule: ["scheduled"],
 };
 
 export function legalActions(status: CampaignStatus): CampaignAction[] {

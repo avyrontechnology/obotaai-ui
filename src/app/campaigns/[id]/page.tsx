@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useState } from "react";
-import { ArrowLeft, Loader2, Pause, Play, RotateCcw, Square, Trash2 } from "lucide-react";
+import { ArrowLeft, CalendarClock, CalendarX, Loader2, Pause, Play, RotateCcw, Square, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CampaignReportPanel } from "@/components/campaigns/campaign-report-panel";
@@ -21,14 +21,16 @@ import {
   useRetryFailedCampaign,
 } from "@/services/platform/campaigns";
 
-const ACTION_LABEL: Record<CampaignAction, string> = { start: "Start", pause: "Pause", resume: "Resume", stop: "Stop" };
+const ACTION_LABEL: Record<CampaignAction, string> = { start: "Start", pause: "Pause", resume: "Resume", stop: "Stop", schedule: "Schedule", unschedule: "Cancel schedule" };
 const ACTION_DONE: Record<CampaignAction, string> = {
   start: "Campaign started",
   pause: "Campaign paused",
   resume: "Campaign resumed",
   stop: "Campaign stopped",
+  schedule: "Campaign scheduled",
+  unschedule: "Schedule cancelled",
 };
-const ACTION_ICON = { start: Play, pause: Pause, resume: Play, stop: Square } as const;
+const ACTION_ICON = { start: Play, pause: Pause, resume: Play, stop: Square, schedule: CalendarClock, unschedule: CalendarX } as const;
 type Tab = "overview" | "report" | "recipients";
 
 export default function CampaignDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -96,7 +98,7 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
             )}
           </>
         }
-        description={`${total.toLocaleString()} recipients · up to ${campaign.max_attempts} attempts each · ${campaign.max_concurrency} calls at once${campaign.daily_call_cap ? ` · ${campaign.daily_calls_today ?? 0} of ${campaign.daily_call_cap.toLocaleString()} calls today` : ""}`}
+        description={`${total.toLocaleString()} recipients · up to ${campaign.max_attempts} attempts each · ${campaign.max_concurrency} calls at once${campaign.daily_call_cap ? ` · ${campaign.daily_calls_today ?? 0} of ${campaign.daily_call_cap.toLocaleString()} calls today` : ""}${campaign.scheduled_at && (campaign.status === "scheduled" || campaign.status === "draft") ? ` · ${campaign.status === "scheduled" ? "starts" : "set to start"} ${new Date(campaign.scheduled_at).toLocaleString()}` : ""}`}
         actions={
           canWrite ? (
             <>
@@ -122,13 +124,13 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
                   Delete
                 </button>
               )}
-              {legalActions(campaign.status).map((action) => {
+              {legalActions(campaign.status).filter((action) => action !== "schedule" || campaign.scheduled_at).map((action) => {
                 const Icon = ACTION_ICON[action];
                 return (
                   <button
                     key={action}
                     type="button"
-                    disabled={act.isPending || (action === "start" && total === 0)}
+                    disabled={act.isPending || ((action === "start" || action === "schedule") && total === 0)}
                     onClick={() => run(action)}
                     className="h-11 px-5 rounded-2xl border border-border text-sm flex items-center gap-2 disabled:opacity-50"
                   >
