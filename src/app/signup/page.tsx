@@ -1,169 +1,289 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { FormProvider, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowRight, KeyRound, Mail, ShieldCheck, User, UserPlus } from "lucide-react";
-import { AuthFooter, AuthNavbar } from "@/components/auth/auth-navbar";
-import { ComplianceRow, LiveClusterCard, WaveBand } from "@/components/auth/auth-hero";
-import { AuthAlert, AuthField, AuthPasswordField, AuthSubmitButton } from "@/components/auth/fields";
-import { BrandLockup } from "@/components/common/brand-lockup";
+import { motion } from "framer-motion";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { LegacyOwnerSignup } from "@/components/auth/legacy-owner-signup";
+import { GoogleMark } from "@/components/auth/fields";
+import { LegalDialog, type LegalDoc } from "@/components/auth/info-dialogs";
+import { OnboardingShell } from "@/components/onboarding/onboarding-shell";
+import { fadeUpItem, staggerContainer } from "@/components/onboarding/onboarding-motion";
 import { ApiError } from "@/lib/api-client";
-import { signupSchema, type SignupInput } from "@/lib/schemas/auth";
-import { useSignup } from "@/services/auth";
-import { notify } from "@/lib/notify";
+import {
+  onboardingSignupFormSchema,
+  type OnboardingSignupFormInput,
+} from "@/lib/schemas/onboarding";
+import { useOnboardingSignup } from "@/services/onboarding";
 
 export default function SignupPage() {
   return (
     <Suspense>
-      <SignupContent />
+      <SignupRouter />
     </Suspense>
   );
 }
 
-function SignupContent() {
-  const router = useRouter();
-  const signup = useSignup();
-  const [formError, setFormError] = useState<string | null>(null);
-  const [closed, setClosed] = useState(false);
+/**
+ * `/signup` renders the new passwordless Figma onboarding flow (Screen 03) by
+ * default. The legacy password-based owner setup remains accessible behind
+ * `/signup?type=password` while we migrate away from it.
+ */
+function SignupRouter() {
+  const searchParams = useSearchParams();
+  if (searchParams.get("type") === "password") {
+    return <LegacyOwnerSignup />;
+  }
+  return <OnboardingSignupScreen />;
+}
 
-  const form = useForm<SignupInput>({
-    resolver: zodResolver(signupSchema),
-    defaultValues: { email: "", name: "", password: "", confirm: "" },
+function OnboardingSignupScreen() {
+  const router = useRouter();
+  const signup = useOnboardingSignup();
+  const [formError, setFormError] = useState<string | null>(null);
+  const [accountExists, setAccountExists] = useState(false);
+  const [legalDoc, setLegalDoc] = useState<LegalDoc | null>(null);
+  const [ssoNotice, setSsoNotice] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+
+  const form = useForm<OnboardingSignupFormInput>({
+    resolver: zodResolver(onboardingSignupFormSchema),
+    defaultValues: { name: "", workspace_name: "", email: "", password: "" },
   });
 
-  const onSubmit = async (data: SignupInput) => {
+  const {
+    register,
+    formState: { errors },
+  } = form;
+
+  const onSubmit = async (values: OnboardingSignupFormInput) => {
     setFormError(null);
-    setClosed(false);
+    setAccountExists(false);
     try {
-      await signup.mutateAsync(data);
-      router.push("/");
-      router.refresh();
+      await signup.mutateAsync(values);
+      router.push("/onboarding/verify-email");
     } catch (error) {
-      if (error instanceof ApiError && error.status === 403) {
-        setClosed(true);
-        setFormError("This workspace already has an owner.");
+      if (error instanceof ApiError && error.status === 409) {
+        setAccountExists(true);
+        setFormError(error.message || "Account already exists. Please log in.");
       } else {
-        const message = error instanceof Error ? error.message : "Signup failed";
-        setFormError(message);
+        setFormError(error instanceof Error ? error.message : "Could not send verification code.");
       }
-      notify.error("Signup failed", error);
     }
   };
 
   return (
-    <div className="auth-surface min-h-dvh lg:h-dvh bg-[#FFF6E8] text-[#1F2937] flex flex-col lg:overflow-hidden">
-      <AuthNavbar />
-      <main className="flex-1 min-h-0 w-full max-w-7xl mx-auto px-6 md:px-10 grid lg:grid-cols-2 gap-8 xl:gap-12 items-center py-6 relative">
-        <WaveBand id="signup-wave" className="absolute inset-x-0 top-6 h-28 opacity-40" opacity={0.35} />
-        <div className="relative pt-6">
-          <p className="inline-flex items-center gap-2 h-9 px-4 rounded-full bg-white border border-[#F3E3C3] text-[13px] font-semibold tracking-wide text-[#C2410C] shadow-sm mb-4">
-            <UserPlus className="w-4 h-4" />
-            FIRST-RUN SETUP
-          </p>
-          <h1 className="text-4xl xl:text-[52px] font-bold leading-[1.05] tracking-tight text-[#111827]">
-            Create your
-            <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#E73F1E] via-[#FB6C00] to-[#F9B637]">
-              owner account.
-            </span>
-          </h1>
-          <p className="mt-4 text-base leading-relaxed text-[#4B5563] max-w-xl">
-            The first account on a fresh workspace becomes its owner. After this,
-            signup closes and teammates join by invite.
-          </p>
-          <p className="mt-3 inline-flex items-center gap-1.5 text-[13px] text-[#6B7280]">
-            <ShieldCheck className="w-4 h-4 text-[#C2410C]" /> You control invites &amp; roles
-          </p>
-          <LiveClusterCard />
-          <ComplianceRow />
-        </div>
+    <OnboardingShell>
+      <motion.div
+        variants={staggerContainer}
+        initial="hidden"
+        animate="visible"
+        className="w-full max-w-[360px] flex flex-col items-center"
+      >
+        <motion.h1
+          variants={fadeUpItem}
+          className="text-[30px] font-bold tracking-[-0.025em] text-[#111827] text-center leading-tight"
+        >
+          Create your account
+        </motion.h1>
+        <motion.p variants={fadeUpItem} className="mt-2 text-[15px] text-[#6B7280] text-center">
+          Create your workspace and verify your email to get started.
+        </motion.p>
 
-        <div className="relative">
-          <div className="absolute -top-1 inset-x-8 h-2 rounded-t-full bg-gradient-to-r from-[#F9B637] via-[#FB6C00] to-[#E73F1E]" aria-hidden="true" />
-          <div className="rounded-[2rem] bg-white shadow-[0_32px_80px_-24px_rgba(17,24,39,0.25)] border border-[#F6E8C8] p-6">
-            <div className="mb-5 flex items-start justify-between gap-3">
-              <BrandLockup
-                size="md"
-                tone="light"
-                textClassName="text-lg"
-                sublabel="WORKSPACE PORTAL"
-                sublabelClassName="text-[12px] font-bold tracking-widest text-[#C2410C]"
-                link={false}
+        {/* Static Google SSO trigger — wired to Better Auth in a follow-up step. */}
+        <motion.button
+          variants={fadeUpItem}
+          whileTap={{ scale: 0.985 }}
+          type="button"
+          onClick={() => setSsoNotice(true)}
+          aria-describedby={ssoNotice ? "google-sso-notice" : undefined}
+          className="mt-7 flex h-11 w-full items-center justify-center gap-2.5 rounded-[10px] border border-[#D8DCE3] bg-white text-[14.5px] font-medium text-[#111827] shadow-[0_1px_2px_rgba(16,24,40,0.04)] hover:bg-[#F9FAFB] transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#5B3FF5]/15"
+        >
+          <GoogleMark />
+          <span>Continue with Google</span>
+        </motion.button>
+        {ssoNotice && (
+          <motion.p
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            id="google-sso-notice"
+            role="status"
+            className="mt-2 w-full text-center text-[12.5px] text-[#6B7280]"
+          >
+            Google sign-in is coming soon — continue with your work email below.
+          </motion.p>
+        )}
+
+        <motion.div variants={fadeUpItem} className="my-5 flex w-full items-center gap-3.5" aria-hidden="true">
+          <span className="h-px flex-1 bg-[#E5E7EB]" />
+          <span className="text-[12.5px] text-[#9CA3AF]">or</span>
+          <span className="h-px flex-1 bg-[#E5E7EB]" />
+        </motion.div>
+
+        <FormProvider {...form}>
+          <motion.form
+            variants={fadeUpItem}
+            onSubmit={form.handleSubmit(onSubmit)}
+            className="w-full space-y-4"
+            noValidate
+          >
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="onboarding-name" className="text-[13px] font-medium text-[#374151]">
+                Full name
+              </label>
+              <input
+                id="onboarding-name"
+                type="text"
+                autoComplete="name"
+                placeholder="Sam Altman"
+                aria-invalid={errors.name ? true : undefined}
+                aria-describedby={errors.name ? "onboarding-name-error" : undefined}
+                className="h-11 w-full rounded-[10px] border border-[#D8DCE3] bg-white px-3.5 text-[15px] text-[#111827] placeholder:text-[#9CA3AF] shadow-[0_1px_2px_rgba(16,24,40,0.04)] focus:outline-none focus:border-[#5B3FF5] focus:ring-[3px] focus:ring-[#5B3FF5]/15 transition-all"
+                {...register("name")}
               />
-              <span className="inline-flex items-center gap-1.5 h-7 px-3 rounded-full bg-[#FFF6E8] border border-[#F3D9A8] text-[11px] font-bold tracking-widest text-[#C2410C] whitespace-nowrap shrink-0">
-                <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
-                OWNER SETUP
-              </span>
+              {errors.name && (
+                <p id="onboarding-name-error" role="alert" className="text-[12.5px] text-red-600">
+                  {errors.name.message}
+                </p>
+              )}
             </div>
 
-            <h2 className="text-[26px] font-bold tracking-tight text-[#111827]">Set up workspace</h2>
-            <p className="text-[14px] text-[#6B7280] mt-1 mb-5">Create the owner account to get started.</p>
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="onboarding-workspace-name" className="text-[13px] font-medium text-[#374151]">
+                Workspace name
+              </label>
+              <input
+                id="onboarding-workspace-name"
+                type="text"
+                autoComplete="organization"
+                placeholder="Acme Corp"
+                aria-invalid={errors.workspace_name ? true : undefined}
+                aria-describedby={errors.workspace_name ? "onboarding-workspace-name-error" : undefined}
+                className="h-11 w-full rounded-[10px] border border-[#D8DCE3] bg-white px-3.5 text-[15px] text-[#111827] placeholder:text-[#9CA3AF] shadow-[0_1px_2px_rgba(16,24,40,0.04)] focus:outline-none focus:border-[#5B3FF5] focus:ring-[3px] focus:ring-[#5B3FF5]/15 transition-all"
+                {...register("workspace_name")}
+              />
+              {errors.workspace_name && (
+                <p id="onboarding-workspace-name-error" role="alert" className="text-[12.5px] text-red-600">
+                  {errors.workspace_name.message}
+                </p>
+              )}
+            </div>
 
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
-              <FormProvider {...form}>
-                <AuthField
-                  name="name"
-                  label={
-                    <>
-                      FULL NAME <span className="font-normal tracking-normal text-[#9CA3AF]">(optional)</span>
-                    </>
-                  }
-                  type="text"
-                  autoComplete="name"
-                  placeholder="Your full name"
-                  icon={<User aria-hidden="true" />}
-                />
-                <AuthField
-                  name="email"
-                  label="WORK EMAIL"
-                  type="email"
-                  autoComplete="email"
-                  placeholder="you@company.com"
-                  icon={<Mail aria-hidden="true" />}
-                />
-                <AuthPasswordField
-                  name="password"
-                  label="PASSWORD"
-                  autoComplete="new-password"
-                  placeholder="At least 8 characters"
-                />
-                <AuthPasswordField
-                  name="confirm"
-                  label="CONFIRM PASSWORD"
-                  autoComplete="new-password"
-                  placeholder="Re-enter your password"
-                />
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="onboarding-work-email" className="text-[13px] font-medium text-[#374151]">
+                Work email
+              </label>
+              <input
+                id="onboarding-work-email"
+                type="email"
+                autoComplete="email"
+                placeholder="sam@acme.com"
+                aria-invalid={errors.email ? true : undefined}
+                aria-describedby={errors.email ? "onboarding-work-email-error" : undefined}
+                className="h-11 w-full rounded-[10px] border border-[#D8DCE3] bg-white px-3.5 text-[15px] text-[#111827] placeholder:text-[#9CA3AF] shadow-[0_1px_2px_rgba(16,24,40,0.04)] focus:outline-none focus:border-[#5B3FF5] focus:ring-[3px] focus:ring-[#5B3FF5]/15 transition-all"
+                {...register("email")}
+              />
+              {errors.email && (
+                <p id="onboarding-work-email-error" role="alert" className="text-[12.5px] text-red-600">
+                  {errors.email.message}
+                </p>
+              )}
+            </div>
 
-                {formError && <AuthAlert message={formError} />}
-                {closed && (
-                  <p className="text-[14px] text-[#4B5563]">
-                    Already set up?{" "}
-                    <Link href="/login" className="font-medium text-[#C2410C] hover:underline underline-offset-4">
-                      Sign in
-                    </Link>
-                  </p>
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="onboarding-password" className="text-[13px] font-medium text-[#374151]">
+                Password
+              </label>
+              <div className="relative">
+                <input
+                  id="onboarding-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  placeholder="8+ chars, upper, lower, number, symbol"
+                  aria-invalid={errors.password ? true : undefined}
+                  aria-describedby={errors.password ? "onboarding-password-error" : undefined}
+                  className="h-11 w-full rounded-[10px] border border-[#D8DCE3] bg-white pl-3.5 pr-10 text-[15px] text-[#111827] placeholder:text-[#9CA3AF] shadow-[0_1px_2px_rgba(16,24,40,0.04)] focus:outline-none focus:border-[#5B3FF5] focus:ring-[3px] focus:ring-[#5B3FF5]/15 transition-all"
+                  {...register("password")}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#6B7280] hover:text-[#111827] transition-colors"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+                </button>
+              </div>
+              {errors.password && (
+                <p id="onboarding-password-error" role="alert" className="text-[12.5px] text-red-600">
+                  {errors.password.message}
+                </p>
+              )}
+            </div>
+
+            {formError && (
+              <p
+                role="alert"
+                className="rounded-[10px] border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] text-red-700"
+              >
+                {formError}{" "}
+                {accountExists && (
+                  <Link href="/login" className="font-semibold underline underline-offset-2 hover:text-red-900">
+                    Log in
+                  </Link>
                 )}
+              </p>
+            )}
 
-                <AuthSubmitButton loading={signup.isPending}>
-                  Create owner account <ArrowRight className="w-5 h-5" aria-hidden="true" />
-                </AuthSubmitButton>
-              </FormProvider>
-            </form>
+            <button
+              type="submit"
+              disabled={signup.isPending}
+              className="mt-1 flex h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-[#5B3FF5] text-[15px] font-medium text-white shadow-[0_4px_12px_-2px_rgba(91,63,245,0.45)] hover:bg-[#4D33DC] disabled:opacity-60 transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#5B3FF5]/30"
+            >
+              {signup.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                "Continue"
+              )}
+            </button>
+          </motion.form>
+        </FormProvider>
 
-            <p className="mt-4 text-center text-[14px] text-[#6B7280]">
-              Already set up?{" "}
-              <Link href="/login" className="font-medium text-[#C2410C] hover:underline underline-offset-4">
-                Sign in
-              </Link>
-            </p>
-          </div>
-        </div>
-      </main>
+        <motion.p variants={fadeUpItem} className="mt-5 text-center text-[12.5px] leading-relaxed text-[#6B7280]">
+          By continuing you agree to our{" "}
+          <button
+            type="button"
+            onClick={() => setLegalDoc("terms")}
+            className="text-[#4B5563] underline decoration-[#D1D5DB] underline-offset-2 hover:text-[#111827] transition-colors"
+          >
+            Terms
+          </button>{" "}
+          and{" "}
+          <button
+            type="button"
+            onClick={() => setLegalDoc("privacy")}
+            className="text-[#4B5563] underline decoration-[#D1D5DB] underline-offset-2 hover:text-[#111827] transition-colors"
+          >
+            Privacy Policy
+          </button>
+          .
+        </motion.p>
 
-      <AuthFooter />
-    </div>
+        <motion.p variants={fadeUpItem} className="mt-6 text-center text-[13.5px] text-[#6B7280]">
+          Already have an account?{" "}
+          <Link
+            href="/login"
+            className="font-medium text-[#5B3FF5] hover:text-[#4D33DC] hover:underline underline-offset-4"
+          >
+            Log in
+          </Link>
+        </motion.p>
+      </motion.div>
+
+      <LegalDialog doc={legalDoc} onChange={setLegalDoc} onClose={() => setLegalDoc(null)} />
+    </OnboardingShell>
   );
 }

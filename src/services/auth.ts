@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
+import { consoleApiClient } from "@/lib/console-api-client";
 import { setAccessToken } from "@/lib/auth-token";
 import {
   authEventListSchema,
@@ -35,7 +36,10 @@ function captureLoginResult(raw: unknown): AuthMe {
  *  redirect or throw for it, unlike `apiClient`'s normal 401 handling. */
 export async function bootstrapSession(): Promise<AuthMe | null> {
   try {
-    const raw = await apiClient<unknown>("/auth/refresh", { method: "POST" });
+    const raw = await apiClient<unknown>("/auth/refresh", {
+      method: "POST",
+      skipAuthRedirect: true,
+    });
     return captureLoginResult(raw);
   } catch {
     return null;
@@ -65,11 +69,20 @@ export function useLogin() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: LoginInput) => {
-      const raw = await apiClient<unknown>("/auth/login", {
-        method: "POST",
-        body: JSON.stringify(input),
-      });
-      return captureLoginResult(raw);
+      const tokenRaw = await consoleApiClient<{ access_token: string; token_type: string }>(
+        "/do_login?svc_name=obotaai",
+        {
+          method: "POST",
+          skipAuthRedirect: true,
+          body: JSON.stringify({
+            credential: input.email.trim().toLowerCase(),
+            password: input.password,
+          }),
+        }
+      );
+      setAccessToken(tokenRaw.access_token);
+      const meRaw = await apiClient<unknown>("/auth/me", { skipAuthRedirect: true });
+      return authMeSchema.parse(meRaw) as AuthMe;
     },
     onSuccess: (me) => {
       queryClient.setQueryData(authKeys.session, me);

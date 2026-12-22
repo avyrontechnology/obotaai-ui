@@ -11,7 +11,10 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
         // Safety net: every failed mutation toasts the backend message,
         // so no action ever fails silently.
         mutationCache: new MutationCache({
-          onError: (error) => notify.error("Request failed", error),
+          onError: (error, _variables, _context, mutation) => {
+            if (mutation.options.meta?.silentErrorToast === true) return;
+            notify.error("Request failed", error);
+          },
         }),
         defaultOptions: {
           queries: {

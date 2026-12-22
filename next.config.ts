@@ -20,10 +20,11 @@ import type { NextConfig } from "next";
  * Set API_PROXY=off to call the engine directly instead.
  */
 const API_PROXY_PATH = "/api/v1";
+const CONSOLE_API_PROXY_PATH = "/console-service/v1";
 
-function resolveProxyTarget(): string | undefined {
+function resolveProxyTarget(raw: string | undefined): string | undefined {
   if (process.env.API_PROXY?.trim().toLowerCase() === "off") return undefined;
-  const configured = process.env.NEXT_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, "");
+  const configured = raw?.trim().replace(/\/+$/, "");
   if (!configured) return undefined;
   try {
     const url = new URL(configured);
@@ -33,13 +34,28 @@ function resolveProxyTarget(): string | undefined {
   }
 }
 
-const apiProxyTarget = resolveProxyTarget();
+const apiProxyTarget = resolveProxyTarget(process.env.NEXT_PUBLIC_API_BASE_URL);
+const consoleApiProxyTarget = resolveProxyTarget(process.env.NEXT_PUBLIC_CONSOLE_API_BASE_URL);
+
+const inlinedEnv: Record<string, string> = {
+  ...(apiProxyTarget ? { NEXT_PUBLIC_API_BASE_URL: API_PROXY_PATH } : {}),
+  ...(consoleApiProxyTarget ? { NEXT_PUBLIC_CONSOLE_API_BASE_URL: CONSOLE_API_PROXY_PATH } : {}),
+};
 
 const nextConfig: NextConfig = {
-  ...(apiProxyTarget ? { env: { NEXT_PUBLIC_API_BASE_URL: API_PROXY_PATH } } : {}),
+  ...(Object.keys(inlinedEnv).length > 0 ? { env: inlinedEnv } : {}),
   async rewrites() {
-    if (!apiProxyTarget) return [];
-    return [{ source: `${API_PROXY_PATH}/:path*`, destination: `${apiProxyTarget}/:path*` }];
+    const rules = [];
+    if (apiProxyTarget) {
+      rules.push({ source: `${API_PROXY_PATH}/:path*`, destination: `${apiProxyTarget}/:path*` });
+    }
+    if (consoleApiProxyTarget) {
+      rules.push({
+        source: `${CONSOLE_API_PROXY_PATH}/:path*`,
+        destination: `${consoleApiProxyTarget}/:path*`,
+      });
+    }
+    return rules;
   },
 };
 
