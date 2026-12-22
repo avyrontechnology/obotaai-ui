@@ -1,18 +1,35 @@
 "use client";
 
 import { use, useState } from "react";
-import { ArrowLeft, ChevronLeft, ChevronRight, Megaphone } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Megaphone, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { LeadEditDialog } from "@/components/lead-lists/lead-edit-dialog";
 import { ErrorState } from "@/components/common/error-state";
 import { PageHeader } from "@/components/common/page-header";
 import { timeAgo } from "@/lib/format";
-import { useLeadList, useLeadListLeads } from "@/services/platform/lead-lists";
+import { notify } from "@/lib/notify";
+import { useCan } from "@/lib/rbac";
+import type { CampaignLead } from "@/lib/schemas/platform";
+import { useDeleteLead, useLeadList, useLeadListLeads } from "@/services/platform/lead-lists";
 
 const PAGE_SIZE = 20;
 
 export default function LeadListDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const [page, setPage] = useState(1);
+  const canWrite = useCan("leadLists.write");
+  // `null` = closed, `"new"` = adding, a lead = editing it.
+  const [editing, setEditing] = useState<CampaignLead | "new" | null>(null);
+  const removeLead = useDeleteLead(id);
+  const deleteLead = async (lead: CampaignLead) => {
+    if (!window.confirm(`Remove ${lead.name ?? lead.phone} from this list?`)) return;
+    try {
+      await removeLead.mutateAsync(lead.lead_id);
+      notify.success("Lead removed");
+    } catch (e) {
+      notify.error("Could not remove the lead", e);
+    }
+  };
 
   const { data: leadList, isLoading, error } = useLeadList(id);
   const { data: leadsPage, isLoading: leadsLoading } = useLeadListLeads(id, page, PAGE_SIZE, !!leadList);
@@ -75,11 +92,22 @@ export default function LeadListDetailPage({ params }: { params: Promise<{ id: s
 
       <div className="flex items-center justify-between gap-2 mb-3">
         <h2 className="text-lg font-medium text-foreground truncate">Leads</h2>
-        {pagination && (
-          <span className="text-xs font-mono text-muted-foreground tabular-nums">
-            Page {pagination.page} of {Math.max(pagination.pages, 1)} · {pagination.total.toLocaleString()} total
-          </span>
-        )}
+        <div className="flex items-center gap-3">
+          {pagination && (
+            <span className="text-xs font-mono text-muted-foreground tabular-nums">
+              Page {pagination.page} of {Math.max(pagination.pages, 1)} · {pagination.total.toLocaleString()} total
+            </span>
+          )}
+          {canWrite && (
+            <button
+              type="button"
+              onClick={() => setEditing("new")}
+              className="h-9 px-4 rounded-full border border-border text-sm flex items-center gap-1.5 hover:bg-accent"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" /> Add lead
+            </button>
+          )}
+        </div>
       </div>
 
       {leadsLoading ? (
@@ -97,7 +125,8 @@ export default function LeadListDetailPage({ params }: { params: Promise<{ id: s
           <div className="hidden lg:grid grid-cols-12 gap-4 px-6 py-2 text-[11px] font-mono uppercase tracking-widest text-muted-foreground">
             <div className="col-span-4 truncate">Phone</div>
             <div className="col-span-3 truncate">Name</div>
-            <div className="col-span-5 truncate">Custom fields</div>
+            <div className="col-span-4 truncate">Custom fields</div>
+            <div className="col-span-1" />
           </div>
           {leads.map((lead) => (
             <div
@@ -106,14 +135,46 @@ export default function LeadListDetailPage({ params }: { params: Promise<{ id: s
             >
               <div className="lg:col-span-4 font-mono text-sm text-foreground truncate">{lead.phone}</div>
               <div className="lg:col-span-3 text-sm text-muted-foreground truncate">{lead.name ?? "—"}</div>
-              <div className="lg:col-span-5 text-xs font-mono text-muted-foreground truncate" title={JSON.stringify(lead.custom_fields)}>
+              <div className="lg:col-span-4 text-xs font-mono text-muted-foreground truncate" title={JSON.stringify(lead.custom_fields)}>
                 {Object.entries(lead.custom_fields)
                   .map(([key, value]) => `${key}=${String(value)}`)
                   .join(" · ") || "—"}
               </div>
+              <div className="lg:col-span-1 flex items-center justify-end gap-1">
+                {canWrite && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setEditing(lead)}
+                      aria-label={`Edit ${lead.name ?? lead.phone}`}
+                      className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted"
+                    >
+                      <Pencil className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteLead(lead)}
+                      aria-label={`Remove ${lead.name ?? lead.phone}`}
+                      className="p-2 rounded-xl text-muted-foreground hover:text-destructive hover:bg-muted"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
           ))}
         </div>
+      )}
+
+      {editing !== null && (
+        <LeadEditDialog
+          key={editing === "new" ? "new" : editing.lead_id}
+          open
+          listId={id}
+          lead={editing === "new" ? undefined : editing}
+          onClose={() => setEditing(null)}
+        />
       )}
 
       {pagination && pagination.pages > 1 && (

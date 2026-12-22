@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient, apiClientPaginated, type PaginationMeta } from "@/lib/api-client";
 import {
   campaignLeadListSchema,
+  campaignLeadSchema,
   leadListListSchema,
   leadListSchema,
   type CampaignLead,
@@ -85,6 +86,55 @@ export function useDeleteLeadList() {
       return id;
     },
     onSuccess: (id) => invalidateLeadLists(queryClient, id),
+  });
+}
+
+export interface LeadInput {
+  phone?: string;
+  name?: string | null;
+  custom_fields?: Record<string, string>;
+}
+
+function invalidateLeads(queryClient: ReturnType<typeof useQueryClient>, id: string) {
+  void queryClient.invalidateQueries({ queryKey: ["lead-lists", id, "leads"] });
+  invalidateLeadLists(queryClient, id);
+}
+
+/** Add one lead to a list by hand (a phone already in the list is a 409). */
+export function useAddLead(listId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: LeadInput & { phone: string }) =>
+      campaignLeadSchema.parse(
+        await apiClient<unknown>(`/lead-lists/${listId}/leads`, { method: "POST", body: JSON.stringify(input) })
+      ),
+    onSuccess: () => invalidateLeads(queryClient, listId),
+  });
+}
+
+/** Edit a lead. Only sent keys change; `custom_fields` replaces the whole set. */
+export function useUpdateLead(listId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ leadId, input }: { leadId: string; input: LeadInput }) =>
+      campaignLeadSchema.parse(
+        await apiClient<unknown>(`/lead-lists/${listId}/leads/${leadId}`, {
+          method: "PATCH",
+          body: JSON.stringify(input),
+        })
+      ),
+    onSuccess: () => invalidateLeads(queryClient, listId),
+  });
+}
+
+export function useDeleteLead(listId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (leadId: string) => {
+      await apiClient<unknown>(`/lead-lists/${listId}/leads/${leadId}`, { method: "DELETE" });
+      return leadId;
+    },
+    onSuccess: () => invalidateLeads(queryClient, listId),
   });
 }
 
