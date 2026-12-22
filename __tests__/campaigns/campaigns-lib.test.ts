@@ -34,7 +34,7 @@ describe("response schemas", () => {
   it("parses a campaign with optional pieces missing", () => {
     const c = campaignSchema.parse({
       campaign_id: "c1", name: "n", agent_id: "a", status: "running", shards: 64, max_concurrency: 20,
-      max_attempts: 3, retry_delay_seconds: 1800, retry_max_delay_seconds: 86400, purpose: "service", created_at: "2026-01-01T00:00:00Z",
+      max_attempts: 3, retry_delay_seconds: 1800, retry_max_delay_seconds: 86400, pacing_ratio: 1, max_call_seconds: null, purpose: "service", created_at: "2026-01-01T00:00:00Z",
     });
     expect(c.counts).toEqual({}); expect(c.eta).toBeNull(); expect(c.from_numbers).toEqual([]);
   });
