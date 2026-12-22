@@ -75,6 +75,8 @@ export const executionSchema = z.object({
   extracted_data: z.record(z.string(), z.unknown()),
   latency: latencyBreakdownSchema.nullable(),
   hangup_code: z.string().nullable(),
+  /** The campaign attempt id this call was placed for, when it was. */
+  external_ref: z.string().nullable().optional(),
   started_at: z.string(),
   ended_at: z.string().nullable(),
   duration_s: z.number(),
