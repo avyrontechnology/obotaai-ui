@@ -108,6 +108,14 @@ describe("CampaignCreateDialog caller numbers", () => {
     expect(screen.getByText("120 contacts across 1 list")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Create campaign" }));
     await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
-    expect(mutateAsync.mock.calls[0][0]).toMatchObject({ pacing_ratio: 1, max_call_seconds: null });
+    expect(mutateAsync.mock.calls[0][0]).toMatchObject({ pacing_ratio: 1, max_call_seconds: null, daily_call_cap: null });
+  });
+
+  it("sends the daily call limit when one is typed", async () => {
+    open();
+    fireEvent.change(screen.getByLabelText(/Daily call limit/), { target: { value: "250" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create campaign" }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
+    expect(mutateAsync.mock.calls[0][0]).toMatchObject({ daily_call_cap: 250 });
   });
 });

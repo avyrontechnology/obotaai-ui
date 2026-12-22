@@ -89,9 +89,14 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
         title={
           <>
             <span className="truncate">{campaign.name}</span> <CampaignStatusBadge status={campaign.status} />
+            {campaign.status === "running" && campaign.daily_call_cap && (campaign.daily_calls_today ?? 0) >= campaign.daily_call_cap && (
+              <span className="ml-2 rounded-full border border-border px-2 py-0.5 text-xs font-normal text-muted-foreground">
+                Daily limit reached, resumes at midnight
+              </span>
+            )}
           </>
         }
-        description={`${total.toLocaleString()} recipients · up to ${campaign.max_attempts} attempts each · ${campaign.max_concurrency} calls at once`}
+        description={`${total.toLocaleString()} recipients · up to ${campaign.max_attempts} attempts each · ${campaign.max_concurrency} calls at once${campaign.daily_call_cap ? ` · ${campaign.daily_calls_today ?? 0} of ${campaign.daily_call_cap.toLocaleString()} calls today` : ""}`}
         actions={
           canWrite ? (
             <>
