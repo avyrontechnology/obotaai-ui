@@ -6,7 +6,9 @@ import { Modal } from "@/components/common/modal";
 import { formatDuration } from "@/lib/format";
 import { fieldStyles } from "@/lib/field-styles";
 import { RECIPIENT_STATUSES, type RecipientStatus } from "@/lib/schemas/campaigns";
+import Link from "next/link";
 import { useCampaignRecipients, useRecipientTimeline } from "@/services/platform/campaigns";
+import { useExecutions } from "@/services/platform/executions";
 import { RecipientStatusBadge } from "./campaign-status-badge";
 
 const PAGE = 50;
@@ -133,6 +135,7 @@ function TimelineModal({ campaignId, recipientId, onClose }: { campaignId: strin
                       {a.billing_state.replace(/_/g, " ")}
                       {a.hangup_cause ? ` · ${a.hangup_cause}` : ""}
                     </div>
+                    {a.talk_seconds > 0 && <AttemptCallLink attemptId={a.attempt_id} />}
                     {a.recording_url && (
                       <a
                         href={a.recording_url}
@@ -151,5 +154,17 @@ function TimelineModal({ campaignId, recipientId, onClose }: { campaignId: strin
         )}
       </div>
     </Modal>
+  );
+}
+
+/** Link from a connected attempt to its saved call (transcript and recording), found by the attempt id. */
+function AttemptCallLink({ attemptId }: { attemptId: string }) {
+  const { data } = useExecutions({ external_ref: attemptId }, { staleTime: 60_000 });
+  const call = data?.[0];
+  if (!call) return null;
+  return (
+    <Link href={`/calls?execution_id=${encodeURIComponent(call.execution_id)}`} className="mr-3 inline-flex items-center gap-1 text-xs underline">
+      View transcript and recording
+    </Link>
   );
 }
