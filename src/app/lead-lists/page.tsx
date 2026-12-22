@@ -2,9 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Plus, Users } from "lucide-react";
+import { CalendarClock, Plus, RefreshCw, Users } from "lucide-react";
 import { CsvUploadDialog } from "@/components/lead-lists/csv-upload-dialog";
 import { LeadListRow } from "@/components/lead-lists/lead-list-row";
+import { SettingsStatCard, SettingsStatsGrid } from "@/components/settings/settings-stats";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
 import { SearchInput } from "@/components/common/search-input";
@@ -12,12 +13,25 @@ import { SkeletonList } from "@/components/common/skeleton-list";
 import { ErrorState } from "@/components/common/error-state";
 import { useLeadLists } from "@/services/platform/lead-lists";
 import { minRoleFor, useCan } from "@/lib/rbac";
+import { cn } from "@/lib/utils";
 
 export default function LeadListsPage() {
   const canWrite = useCan("leadLists.write");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const { data: leadLists, isLoading, error, refetch } = useLeadLists();
+  const { data: leadLists, isLoading, error, refetch, isFetching } = useLeadLists();
+
+  // Only CSV-upload lists exist today (no CRM sync source), so the summary is honest about just that.
+  const summary = useMemo(() => {
+    const lists = leadLists ?? [];
+    const latest = lists.map((l) => l.created_at).sort().at(-1);
+    return {
+      lists: lists.length,
+      leads: lists.reduce((sum, l) => sum + l.lead_count, 0),
+      largest: lists.reduce((max, l) => Math.max(max, l.lead_count), 0),
+      latest: latest ? new Date(latest).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—",
+    };
+  }, [leadLists]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -68,6 +82,51 @@ export default function LeadListsPage() {
           </>
         }
       />
+
+      <SettingsStatsGrid label="Lead list summary">
+        <SettingsStatCard
+          title="Active lists"
+          icon={Users}
+          value={isLoading ? "—" : String(summary.lists)}
+          caption={isLoading ? "—" : `${summary.largest.toLocaleString()} leads in the largest`}
+          loading={isLoading}
+          delay={0}
+        />
+        <SettingsStatCard
+          title="Total leads"
+          icon={Users}
+          value={isLoading ? "—" : summary.leads.toLocaleString()}
+          caption={isLoading ? "—" : "across all lists"}
+          loading={isLoading}
+          delay={0.05}
+        />
+        <SettingsStatCard
+          title="Latest upload"
+          icon={CalendarClock}
+          value={isLoading ? "—" : summary.latest}
+          caption="most recent list created"
+          loading={isLoading}
+          delay={0.1}
+        />
+      </SettingsStatsGrid>
+
+      {!isLoading && !error && (leadLists ?? []).length > 0 && (
+        <div className="flex items-center gap-2 mb-6">
+          <button
+            type="button"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            aria-label="Refresh lead lists"
+            title="Refresh"
+            className="h-9 w-9 rounded-full border border-border text-muted-foreground hover:text-foreground hover:bg-muted/50 flex items-center justify-center disabled:opacity-50"
+          >
+            <RefreshCw className={cn("w-4 h-4", isFetching && "animate-spin")} aria-hidden="true" />
+          </button>
+          <span className="ml-auto text-xs font-mono text-muted-foreground tabular-nums" aria-live="polite">
+            {filtered.length} of {summary.lists} shown
+          </span>
+        </div>
+      )}
 
       {isLoading ? (
         <SkeletonList rows={5} />
