@@ -16,8 +16,8 @@ import { latencyStatsSchema } from "@/lib/schemas/builders";
 export interface ExecutionFilters {
   agent_id?: string;
   batch_id?: string;
-  /** The campaign attempt id the call was placed for. */
-  external_ref?: string;
+  /** Campaign attempt ids; only the calls placed for them. An empty list means none, never everything. */
+  external_refs?: string[];
   status?: string;
   limit?: number;
   offset?: number;
@@ -31,11 +31,15 @@ export const executionKeys = {
   stats: (agent_id?: string) => ["executions", "stats", { agent_id }] as const,
 };
 
+/** The API takes at most this many attempt ids per request. */
+const MAX_EXTERNAL_REFS = 50;
+
 async function fetchExecutions(filters: ExecutionFilters = {}) {
+  if (filters.external_refs && filters.external_refs.length === 0) return [];
   const params = new URLSearchParams();
   if (filters.agent_id) params.set("agent_id", filters.agent_id);
   if (filters.batch_id) params.set("batch_id", filters.batch_id);
-  if (filters.external_ref) params.set("external_ref", filters.external_ref);
+  for (const ref of (filters.external_refs ?? []).slice(0, MAX_EXTERNAL_REFS)) params.append("external_ref", ref);
   if (filters.status) params.set("status", filters.status);
   if (filters.limit != null) params.set("limit", String(filters.limit));
   if (filters.offset != null) params.set("offset", String(filters.offset));

@@ -110,6 +110,11 @@ export function RecipientTable({ campaignId }: { campaignId: string }) {
 
 function TimelineModal({ campaignId, recipientId, onClose }: { campaignId: string; recipientId: string | null; onClose: () => void }) {
   const { data, isLoading, error } = useRecipientTimeline(campaignId, recipientId);
+  // One request for the whole history: only attempts that connected can have a saved call.
+  const connected = (data?.attempts ?? []).filter((a) => a.talk_seconds > 0).map((a) => a.attempt_id);
+  const { data: calls } = useExecutions({ external_refs: connected }, { staleTime: 60_000 });
+  const callByAttempt = new Map<string, string>();
+  for (const call of calls ?? []) if (call.external_ref) callByAttempt.set(call.external_ref, call.execution_id);
   return (
     <Modal open={recipientId !== null} onClose={onClose} label="Recipient timeline" title="Call history">
       <div className="p-1 space-y-3 text-sm">
@@ -135,7 +140,14 @@ function TimelineModal({ campaignId, recipientId, onClose }: { campaignId: strin
                       {a.billing_state.replace(/_/g, " ")}
                       {a.hangup_cause ? ` · ${a.hangup_cause}` : ""}
                     </div>
-                    {a.talk_seconds > 0 && <AttemptCallLink attemptId={a.attempt_id} />}
+                    {callByAttempt.has(a.attempt_id) && (
+                      <Link
+                        href={`/calls?execution_id=${encodeURIComponent(callByAttempt.get(a.attempt_id) ?? "")}`}
+                        className="mr-3 inline-flex items-center gap-1 text-xs underline"
+                      >
+                        View transcript and recording
+                      </Link>
+                    )}
                     {a.recording_url && (
                       <a
                         href={a.recording_url}
@@ -154,17 +166,5 @@ function TimelineModal({ campaignId, recipientId, onClose }: { campaignId: strin
         )}
       </div>
     </Modal>
-  );
-}
-
-/** Link from a connected attempt to its saved call (transcript and recording), found by the attempt id. */
-function AttemptCallLink({ attemptId }: { attemptId: string }) {
-  const { data } = useExecutions({ external_ref: attemptId }, { staleTime: 60_000 });
-  const call = data?.[0];
-  if (!call) return null;
-  return (
-    <Link href={`/calls?execution_id=${encodeURIComponent(call.execution_id)}`} className="mr-3 inline-flex items-center gap-1 text-xs underline">
-      View transcript and recording
-    </Link>
   );
 }
