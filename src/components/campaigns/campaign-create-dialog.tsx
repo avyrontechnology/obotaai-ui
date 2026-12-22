@@ -62,6 +62,7 @@ export function CampaignCreateDialog({ open, onClose }: Props) {
   const [retryMinutes, setRetryMinutes] = useState("30");
   const [pacingRatio, setPacingRatio] = useState(1);
   const [maxCallMinutes, setMaxCallMinutes] = useState("");
+  const [dailyCap, setDailyCap] = useState("");
   const [step, setStep] = useState<Step>("basics");
   const { data: partners } = useTalkoPartners();
   const { data: inventory } = usePhoneNumbers();
@@ -92,6 +93,7 @@ export function CampaignCreateDialog({ open, onClose }: Props) {
       retry_delay_seconds: Math.round(Number(retryMinutes) * 60),
       pacing_ratio: pacingRatio,
       max_call_seconds: maxCallMinutes.trim() ? Math.round(Number(maxCallMinutes) * 60) : null,
+      daily_call_cap: dailyCap.trim() ? Number(dailyCap) : null,
       from_numbers: [
         ...new Set([
           ...pickedNumbers,
@@ -371,6 +373,20 @@ export function CampaignCreateDialog({ open, onClose }: Props) {
             Hangs up any call in this campaign after this long (10 seconds to 60 minutes).
           </span>
         </label>
+        <label className="block text-sm font-medium">
+          Daily call limit (optional)
+          <input
+            className={fieldStyles.field}
+            inputMode="numeric"
+            value={dailyCap}
+            onChange={(e) => setDailyCap(e.target.value)}
+            placeholder="No limit"
+          />
+          <span className="mt-1 block text-xs font-normal text-muted-foreground">
+            Most calls placed per day, counting retries. The day starts at midnight India time. When it is reached the
+            campaign waits and carries on by itself the next day.
+          </span>
+        </label>
             </div>
           </div>
           <aside className="space-y-4 rounded-2xl border border-border p-4 text-sm" aria-label="Campaign summary">
@@ -396,6 +412,7 @@ export function CampaignCreateDialog({ open, onClose }: Props) {
               <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Caller IDs</dt><dd>{pickedNumbers.length + (fromNumbers.trim() ? 1 : 0) || "Any"}</dd></div>
               <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Pacing</dt><dd>{pacingRatio}x</dd></div>
               <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Retries</dt><dd>{Math.max(0, (Number(maxAttempts) || 1) - 1)}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Daily limit</dt><dd>{dailyCap.trim() ? `${Number(dailyCap).toLocaleString()} calls` : "No limit"}</dd></div>
               <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Max call</dt><dd>{maxCallMinutes.trim() ? `${maxCallMinutes} min` : "Agent default"}</dd></div>
               <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Calling hours</dt><dd>{windowOn ? `${windowStart}–${windowEnd}` : "09:00–21:00"}</dd></div>
             </dl>
