@@ -91,4 +91,23 @@ describe("CampaignCreateDialog caller numbers", () => {
     await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
     expect(importAsync).not.toHaveBeenCalled();
   });
+
+  it("sends the pacing ratio and the max call duration in seconds", async () => {
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "3x" }));
+    fireEvent.change(screen.getByLabelText(/Max call duration/), { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create campaign" }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
+    expect(mutateAsync.mock.calls[0][0]).toMatchObject({ pacing_ratio: 3, max_call_seconds: 300 });
+  });
+
+  it("defaults to 1x pacing and no call cap, and shows readiness and audience reach", async () => {
+    open();
+    expect(screen.getByText("0 contacts across 0 lists")).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText(/Diwali leads/));
+    expect(screen.getByText("120 contacts across 1 list")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Create campaign" }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
+    expect(mutateAsync.mock.calls[0][0]).toMatchObject({ pacing_ratio: 1, max_call_seconds: null });
+  });
 });
