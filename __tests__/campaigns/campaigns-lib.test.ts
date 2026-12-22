@@ -72,8 +72,8 @@ describe("response schemas", () => {
 
 describe("legalActions mirrors the backend transitions", () => {
   it.each([
-    ["draft", ["start", "stop"]],
-    ["scheduled", ["start", "pause", "stop"]],
+    ["draft", ["start", "stop", "schedule"]],
+    ["scheduled", ["start", "pause", "stop", "unschedule"]],
     ["running", ["pause", "stop"]],
     ["paused", ["resume", "stop"]],
     ["blocked_no_funds", ["resume", "stop"]],
